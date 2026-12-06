@@ -1,4 +1,4 @@
-import { SeptarisResourceTypes } from "../../rules/conflit/types";
+import { SeptarisResourceTypes } from "../../rules/conflit/types.js";
 
 export const PhysicalItemTypes = {
   CONSUMABLE: "consumable",
