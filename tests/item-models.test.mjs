@@ -1,0 +1,387 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+class MockField {
+  constructor(options = {}) {
+    this.options = options;
+  }
+}
+
+class MockHTMLField extends MockField {}
+class MockNumberField extends MockField {}
+class MockBooleanField extends MockField {}
+class MockStringField extends MockField {}
+class MockTypeDataModel {}
+
+globalThis.foundry = {
+  abstract: {
+    TypeDataModel: MockTypeDataModel,
+  },
+  data: {
+    fields: {
+      HTMLField: MockHTMLField,
+      NumberField: MockNumberField,
+      BooleanField: MockBooleanField,
+      StringField: MockStringField,
+    },
+  },
+};
+
+const { WeaponData } = await import("../scripts/data/item/weapon.js");
+const { ArmorData } = await import("../scripts/data/item/armor.js");
+const { EquipmentData } = await import("../scripts/data/item/equipment.js");
+const { ConsumableData } = await import("../scripts/data/item/consumable.js");
+const { AbilityData } = await import("../scripts/data/item/ability.js");
+const { ActionData } = await import("../scripts/data/item/action.js");
+
+// --------------------------------------------------
+// Définition des champs attendus
+// --------------------------------------------------
+
+function htmlField() {
+  return {
+    field: MockHTMLField,
+    options: {
+      required: true,
+      nullable: false,
+      initial: "",
+    },
+  };
+}
+
+function numberField(options) {
+  return {
+    field: MockNumberField,
+    options: {
+      required: true,
+      nullable: false,
+      ...options,
+    },
+  };
+}
+
+function booleanField(initial) {
+  return {
+    field: MockBooleanField,
+    options: {
+      required: true,
+      nullable: false,
+      initial,
+    },
+  };
+}
+
+function stringField(initial, choices) {
+  return {
+    field: MockStringField,
+    options: {
+      required: true,
+      nullable: false,
+      initial,
+      choices,
+    },
+  };
+}
+
+const actionTypes = ["none", "major", "minor", "movement", "reaction"];
+
+const sharedFields = {
+  description: htmlField(),
+};
+
+const physicalFields = {
+  ...sharedFields,
+
+  weight: numberField({
+    integer: false,
+    min: 0,
+    initial: 0,
+  }),
+
+  quantity: numberField({
+    integer: true,
+    min: 0,
+    initial: 1,
+  }),
+};
+
+const equipableFields = {
+  ...physicalFields,
+  equipped: booleanField(false),
+};
+
+const fixedQuantity = numberField({
+  integer: true,
+  min: 1,
+  max: 1,
+  initial: 1,
+});
+
+// --------------------------------------------------
+// Contrats des six modèles
+// --------------------------------------------------
+
+const models = [
+  {
+    name: "WeaponData",
+    model: WeaponData,
+    fields: {
+      ...equipableFields,
+
+      quantity: fixedQuantity,
+
+      damage: numberField({
+        integer: true,
+        min: 0,
+        initial: 0,
+      }),
+
+      weaponType: stringField("manufactured", ["manufactured", "natural"]),
+
+      attackType: stringField("melee", ["melee", "ranged", "both"]),
+
+      range: numberField({
+        nullable: true,
+        min: 0,
+        initial: null,
+      }),
+
+      handedness: numberField({
+        initial: 1,
+        choices: [0, 1, 2],
+      }),
+
+      properties: htmlField(),
+    },
+  },
+
+  {
+    name: "ArmorData",
+    model: ArmorData,
+    fields: {
+      ...equipableFields,
+
+      quantity: fixedQuantity,
+
+      defenseBonus: numberField({
+        integer: true,
+        min: 0,
+        initial: 0,
+      }),
+
+      armorType: stringField("armor", ["armor", "shield", "other"]),
+
+      properties: htmlField(),
+    },
+  },
+
+  {
+    name: "EquipmentData",
+    model: EquipmentData,
+    fields: {
+      ...equipableFields,
+    },
+  },
+
+  {
+    name: "ConsumableData",
+    model: ConsumableData,
+    fields: {
+      ...physicalFields,
+
+      effect: htmlField(),
+
+      actionType: stringField("none", actionTypes),
+    },
+  },
+
+  {
+    name: "AbilityData",
+    model: AbilityData,
+    fields: {
+      ...sharedFields,
+
+      requirements: htmlField(),
+
+      cost: numberField({
+        nullable: true,
+        integer: true,
+        min: 0,
+        initial: null,
+      }),
+
+      activation: stringField("passive", ["passive", "active"]),
+
+      actionType: stringField("none", actionTypes),
+
+      condition: htmlField(),
+
+      effect: htmlField(),
+    },
+  },
+
+  {
+    name: "ActionData",
+    model: ActionData,
+    fields: {
+      ...sharedFields,
+
+      actionType: stringField("major", actionTypes),
+
+      resolution: stringField("none", ["none", "test", "attack"]),
+
+      condition: htmlField(),
+
+      effect: htmlField(),
+    },
+  },
+];
+
+// --------------------------------------------------
+// Tests paramétrés
+// --------------------------------------------------
+
+for (const { name, model, fields } of models) {
+  describe(`Item — ${name}`, () => {
+    it("hérite de TypeDataModel", () => {
+      assert.ok(model.prototype instanceof MockTypeDataModel);
+    });
+
+    it("contient exactement les champs attendus", () => {
+      const schema = model.defineSchema();
+
+      assert.deepEqual(Object.keys(schema).sort(), Object.keys(fields).sort());
+    });
+
+    for (const [key, expected] of Object.entries(fields)) {
+      it(`configure correctement le champ ${key}`, () => {
+        const schema = model.defineSchema();
+        const field = schema[key];
+
+        assert.ok(
+          field instanceof expected.field,
+          `Type de champ incorrect pour ${key}`,
+        );
+
+        for (const [option, value] of Object.entries(expected.options)) {
+          if (option === "choices") {
+            assert.deepEqual(
+              [...field.options.choices].sort(),
+              [...value].sort(),
+              `Choix incorrects pour ${key}`,
+            );
+
+            continue;
+          }
+
+          assert.deepEqual(
+            field.options[option],
+            value,
+            `Option ${option} incorrecte pour ${key}`,
+          );
+        }
+      });
+    }
+
+    it("crée des schémas et des champs indépendants", () => {
+      const first = model.defineSchema();
+      const second = model.defineSchema();
+
+      assert.notStrictEqual(first, second);
+
+      assert.deepEqual(first, second);
+
+      for (const key of Object.keys(first)) {
+        assert.notStrictEqual(
+          first[key],
+          second[key],
+          `Le champ ${key} est partagé entre deux schémas`,
+        );
+      }
+    });
+  });
+}
+
+// --------------------------------------------------
+// Contraintes particulières
+// --------------------------------------------------
+
+describe("Item — Contraintes intermodèles", () => {
+  it("impose une quantité fixe aux armes et protections", () => {
+    for (const model of [WeaponData, ArmorData]) {
+      const { quantity } = model.defineSchema();
+
+      assert.equal(quantity.options.min, 1);
+      assert.equal(quantity.options.max, 1);
+      assert.equal(quantity.options.initial, 1);
+    }
+  });
+
+  it("autorise une quantité nulle aux équipements et consommables", () => {
+    for (const model of [EquipmentData, ConsumableData]) {
+      const { quantity } = model.defineSchema();
+
+      assert.equal(quantity.options.min, 0);
+      assert.equal(quantity.options.max, undefined);
+    }
+  });
+
+  it("réserve equipped aux objets équipables", () => {
+    for (const model of [WeaponData, ArmorData, EquipmentData]) {
+      assert.ok(Object.hasOwn(model.defineSchema(), "equipped"));
+    }
+
+    for (const model of [ConsumableData, AbilityData, ActionData]) {
+      assert.ok(!Object.hasOwn(model.defineSchema(), "equipped"));
+    }
+  });
+
+  it("ne donne pas de poids ni de quantité aux capacités", () => {
+    for (const model of [AbilityData, ActionData]) {
+      const schema = model.defineSchema();
+
+      assert.ok(!Object.hasOwn(schema, "weight"));
+      assert.ok(!Object.hasOwn(schema, "quantity"));
+    }
+  });
+
+  it("autorise une portée non renseignée", () => {
+    const { range } = WeaponData.defineSchema();
+
+    assert.equal(range.options.nullable, true);
+    assert.equal(range.options.initial, null);
+  });
+
+  it("ne contraint pas la portée à un entier", () => {
+    const { range } = WeaponData.defineSchema();
+
+    assert.notEqual(range.options.integer, true);
+  });
+
+  it("distingue un coût d'aptitude non renseigné d'un coût nul", () => {
+    const { cost } = AbilityData.defineSchema();
+
+    assert.equal(cost.options.nullable, true);
+    assert.equal(cost.options.initial, null);
+    assert.equal(cost.options.min, 0);
+  });
+
+  it("attribue une action majeure par défaut uniquement aux actions", () => {
+    assert.equal(ActionData.defineSchema().actionType.options.initial, "major");
+
+    assert.equal(
+      ConsumableData.defineSchema().actionType.options.initial,
+      "none",
+    );
+
+    assert.equal(AbilityData.defineSchema().actionType.options.initial, "none");
+  });
+
+  it("ne partage pas les champs entre différents modèles", () => {
+    const schemas = models.map(({ model }) => model.defineSchema());
+
+    const descriptions = schemas.map((schema) => schema.description);
+
+    assert.equal(new Set(descriptions).size, models.length);
+  });
+});
