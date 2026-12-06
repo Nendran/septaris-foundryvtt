@@ -5,8 +5,9 @@ const fields = foundry.data.fields;
 export function defineSharedSchema() {
   return {
     description: new fields.HTMLField({
-      required: false,
-      nullable: true,
+      required: true,
+      nullable: false,
+      initial: "",
     }),
   };
 }
@@ -26,7 +27,7 @@ export function definePhysicalItemSchema() {
       required: true,
       nullable: false,
       integer: true,
-      min: 1,
+      min: 0,
       initial: 1,
     }),
   };

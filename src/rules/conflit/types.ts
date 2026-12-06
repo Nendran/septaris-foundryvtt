@@ -19,7 +19,15 @@ export type PrevPhaseResult = {
   activeCamp: string;
 };
 
-export type SeptarisResource = "major" | "minor" | "movement" | "reaction";
+export const SeptarisResourceTypes = {
+  MAJOR: "major",
+  MINOR: "minor",
+  MOVEMENT: "movement",
+  REACTION: "reaction",
+} as const;
+
+export type SeptarisResource =
+  (typeof SeptarisResourceTypes)[keyof typeof SeptarisResourceTypes];
 
 export type SeptarisResourcesAction = {
   major: number;

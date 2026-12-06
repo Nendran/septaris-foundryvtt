@@ -54,11 +54,11 @@
     "Item": {
       "weapon": {
         "label": "SEPTARIS.Sheet.Weapon",
-        "htmlFields": ["description"]
+        "htmlFields": ["description", "properties"]
       },
       "armor": {
         "label": "SEPTARIS.Sheet.Armor",
-        "htmlFields": ["description"]
+        "htmlFields": ["description", "properties"]
       },
       "equipment": {
         "label": "SEPTARIS.Sheet.Equipment",
@@ -66,15 +66,15 @@
       },
       "consumable": {
         "label": "SEPTARIS.Sheet.Consumable",
-        "htmlFields": ["description"]
+        "htmlFields": ["description", "effect"]
       },
       "ability": {
         "label": "SEPTARIS.Sheet.Ability",
-        "htmlFields": ["description"]
+        "htmlFields": ["description", "requirements", "condition", "effect"]
       },
       "action": {
         "label": "SEPTARIS.Sheet.Action",
-        "htmlFields": ["description"]
+        "htmlFields": ["description", "condition", "effect"]
       }
     }
   },

@@ -1,11 +1,4 @@
-export const ItemTypes = {
-  ABILITY: "ability",
-  ACTION: "action",
-  CONSUMABLE: "consumable",
-  EQUIPMENT: "equipment",
-  WEAPON: "weapon",
-  ARMOR: "armor",
-} as const;
+import { SeptarisResourceTypes } from "../../rules/conflit/types";
 
 export const PhysicalItemTypes = {
   CONSUMABLE: "consumable",
@@ -14,15 +7,30 @@ export const PhysicalItemTypes = {
   ARMOR: "armor",
 } as const;
 
+export type PhysicalItemType =
+  (typeof PhysicalItemTypes)[keyof typeof PhysicalItemTypes];
+
 export const CapabilityItemTypes = {
   ABILITY: "ability",
   ACTION: "action",
 } as const;
 
+export type CapabilityItemType =
+  (typeof CapabilityItemTypes)[keyof typeof CapabilityItemTypes];
+
+export const ItemTypes = {
+  ...PhysicalItemTypes,
+  ...CapabilityItemTypes,
+} as const;
+
+export type ItemType = (typeof ItemTypes)[keyof typeof ItemTypes];
+
 export const WeaponTypes = {
   MANUFACTURED: "manufactured",
   NATURAL: "natural",
 } as const;
+
+export type WeaponType = (typeof WeaponTypes)[keyof typeof WeaponTypes];
 
 export const AttackTypes = {
   MELEE: "melee",
@@ -30,11 +38,15 @@ export const AttackTypes = {
   BOTH: "both",
 } as const;
 
+export type AttackType = (typeof AttackTypes)[keyof typeof AttackTypes];
+
 export const Handedness = {
-  ONE_HANDED: "one-handed",
-  TWO_HANDED: "two-handed",
-  EITHER: "either",
+  NO_HANDED: 0,
+  ONE_HANDED: 1,
+  TWO_HANDED: 2,
 } as const;
+
+export type Handedness = (typeof Handedness)[keyof typeof Handedness];
 
 export const ArmorTypes = {
   ARMOR: "armor",
@@ -42,10 +54,15 @@ export const ArmorTypes = {
   OTHER: "other",
 } as const;
 
+export type ArmorType = (typeof ArmorTypes)[keyof typeof ArmorTypes];
+
 export const AbilityActivation = {
   PASSIVE: "passive",
   ACTIVE: "active",
 } as const;
+
+export type AbilityActivation =
+  (typeof AbilityActivation)[keyof typeof AbilityActivation];
 
 export const ActionResolution = {
   NONE: "none",
@@ -53,10 +70,12 @@ export const ActionResolution = {
   ATTACK: "attack",
 } as const;
 
+export type ActionResolution =
+  (typeof ActionResolution)[keyof typeof ActionResolution];
+
 export const ActionTypes = {
   NONE: "none",
-  MAJOR: "major",
-  MINOR: "minor",
-  REACTION: "reaction",
-  MOVEMENT: "movement",
+  ...SeptarisResourceTypes,
 } as const;
+
+export type ActionType = (typeof ActionTypes)[keyof typeof ActionTypes];
