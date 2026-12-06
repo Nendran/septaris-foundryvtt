@@ -1,6 +1,6 @@
-import type { ModelPropsFromSchema } from "@client/data/fields.mjs";
-import { defineEquipableItemSchema } from "./shared-fields";
-import { ArmorTypes } from "./types";
+import type { ModelPropsFromSchema } from "@common/data/fields.mjs";
+import { defineEquipableItemSchema } from "./shared-fields.js";
+import { type ArmorType, ArmorTypes } from "./types.js";
 
 const fields = foundry.data.fields;
 
@@ -24,7 +24,7 @@ function defineArmorSchema() {
       min: 0,
       initial: 0,
     }),
-    armorType: new fields.StringField<string, string, true, false, true>({
+    armorType: new fields.StringField<ArmorType, string, true, false, true>({
       required: true,
       nullable: false,
       initial: ArmorTypes.ARMOR,

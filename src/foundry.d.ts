@@ -19,7 +19,6 @@ interface SeptarisConfig {
   };
   Item: {
     dataModels: Record<string, unknown>;
-    trackableAttributes: Record<string, SeptarisTrackableAttributes>;
   };
 
   ChatMessage: {

@@ -1,6 +1,13 @@
-import type { ModelPropsFromSchema } from "@client/data/fields.mjs";
-import { defineEquipableItemSchema } from "./shared-fields";
-import { AttackTypes, Handedness, WeaponTypes } from "./types";
+import type { ModelPropsFromSchema } from "@common/data/fields.mjs";
+import { defineEquipableItemSchema } from "./shared-fields.js";
+import {
+  type AttackType,
+  AttackTypes,
+  Handedness,
+  type HandednessType,
+  type WeaponType,
+  WeaponTypes,
+} from "./types.js";
 
 const fields = foundry.data.fields;
 
@@ -24,13 +31,13 @@ function defineWeaponSchema() {
       min: 0,
       initial: 0,
     }),
-    weaponType: new fields.StringField<string, string, true, false, true>({
+    weaponType: new fields.StringField<WeaponType, string, true, false, true>({
       required: true,
       nullable: false,
       initial: WeaponTypes.MANUFACTURED,
       choices: Object.values(WeaponTypes),
     }),
-    attackType: new fields.StringField<string, string, true, false, true>({
+    attackType: new fields.StringField<AttackType, string, true, false, true>({
       required: true,
       nullable: false,
       initial: AttackTypes.MELEE,
@@ -42,7 +49,13 @@ function defineWeaponSchema() {
       initial: null,
       min: 0,
     }),
-    handedness: new fields.NumberField<number, number, true, false, true>({
+    handedness: new fields.NumberField<
+      HandednessType,
+      number,
+      true,
+      false,
+      true
+    >({
       required: true,
       nullable: false,
       initial: Handedness.ONE_HANDED,

@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import {
-  AbilityActivation,
-  ActionResolution,
+  AbilityActivations,
+  ActionResolutions,
   ActionTypes,
   ArmorTypes,
   AttackTypes,
@@ -106,7 +106,7 @@ describe("Item — Protections", () => {
 
 describe("Item — Aptitudes", () => {
   it("définit les modes d'activation autorisés", () => {
-    assert.deepEqual(AbilityActivation, {
+    assert.deepEqual(AbilityActivations, {
       PASSIVE: "passive",
       ACTIVE: "active",
     });
@@ -115,7 +115,7 @@ describe("Item — Aptitudes", () => {
 
 describe("Item — Actions", () => {
   it("définit les modes de résolution autorisés", () => {
-    assert.deepEqual(ActionResolution, {
+    assert.deepEqual(ActionResolutions, {
       NONE: "none",
       TEST: "test",
       ATTACK: "attack",

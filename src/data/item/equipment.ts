@@ -1,5 +1,5 @@
-import type { ModelPropsFromSchema } from "@client/data/fields.mjs";
-import { defineEquipableItemSchema } from "./shared-fields";
+import type { ModelPropsFromSchema } from "@common/data/fields.mjs";
+import { defineEquipableItemSchema } from "./shared-fields.js";
 
 function defineEquipmentSchema() {
   const sharedSchema = defineEquipableItemSchema();

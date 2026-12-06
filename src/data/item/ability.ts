@@ -1,6 +1,11 @@
-import type { ModelPropsFromSchema } from "@client/data/fields.mjs";
-import { defineSharedSchema } from "./shared-fields";
-import { AbilityActivation, ActionTypes } from "./types";
+import type { ModelPropsFromSchema } from "@common/data/fields.mjs";
+import { defineSharedSchema } from "./shared-fields.js";
+import {
+  type AbilityActivation,
+  AbilityActivations,
+  type ActionType,
+  ActionTypes,
+} from "./types.js";
 
 const fields = foundry.data.fields;
 
@@ -18,15 +23,22 @@ function defineAbilitySchema() {
       required: true,
       nullable: true,
       initial: null,
+      integer: true,
       min: 0,
     }),
-    activation: new fields.StringField<string, string, true, false, true>({
+    activation: new fields.StringField<
+      AbilityActivation,
+      string,
+      true,
+      false,
+      true
+    >({
       required: true,
       nullable: false,
-      initial: AbilityActivation.PASSIVE,
-      choices: Object.values(AbilityActivation),
+      initial: AbilityActivations.PASSIVE,
+      choices: Object.values(AbilityActivations),
     }),
-    actionType: new fields.StringField<string, string, true, false, true>({
+    actionType: new fields.StringField<ActionType, string, true, false, true>({
       required: true,
       nullable: false,
       initial: ActionTypes.NONE,

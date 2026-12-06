@@ -46,7 +46,7 @@ export const Handedness = {
   TWO_HANDED: 2,
 } as const;
 
-export type Handedness = (typeof Handedness)[keyof typeof Handedness];
+export type HandednessType = (typeof Handedness)[keyof typeof Handedness];
 
 export const ArmorTypes = {
   ARMOR: "armor",
@@ -56,22 +56,22 @@ export const ArmorTypes = {
 
 export type ArmorType = (typeof ArmorTypes)[keyof typeof ArmorTypes];
 
-export const AbilityActivation = {
+export const AbilityActivations = {
   PASSIVE: "passive",
   ACTIVE: "active",
 } as const;
 
 export type AbilityActivation =
-  (typeof AbilityActivation)[keyof typeof AbilityActivation];
+  (typeof AbilityActivations)[keyof typeof AbilityActivations];
 
-export const ActionResolution = {
+export const ActionResolutions = {
   NONE: "none",
   TEST: "test",
   ATTACK: "attack",
 } as const;
 
 export type ActionResolution =
-  (typeof ActionResolution)[keyof typeof ActionResolution];
+  (typeof ActionResolutions)[keyof typeof ActionResolutions];
 
 export const ActionTypes = {
   NONE: "none",

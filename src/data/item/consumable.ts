@@ -1,6 +1,6 @@
-import type { ModelPropsFromSchema } from "@client/data/fields.mjs";
-import { definePhysicalItemSchema } from "./shared-fields";
-import { ActionTypes } from "./types";
+import type { ModelPropsFromSchema } from "@common/data/fields.mjs";
+import { definePhysicalItemSchema } from "./shared-fields.js";
+import { ActionTypes } from "./types.js";
 
 const fields = foundry.data.fields;
 
@@ -37,6 +37,7 @@ export class ConsumableData extends foundry.abstract.TypeDataModel<
   declare weight: ConsumableProps["weight"];
   declare quantity: ConsumableProps["quantity"];
   declare effect: ConsumableProps["effect"];
+  declare actionType: ConsumableProps["actionType"];
 
   static override defineSchema = defineConsumableSchema;
 }

@@ -1,6 +1,10 @@
-import type { ModelPropsFromSchema } from "@client/data/fields.mjs";
-import { defineSharedSchema } from "./shared-fields";
-import { ActionResolution, ActionTypes } from "./types";
+import type { ModelPropsFromSchema } from "@common/data/fields.mjs";
+import { defineSharedSchema } from "./shared-fields.js";
+import {
+  type ActionResolution,
+  ActionResolutions,
+  ActionTypes,
+} from "./types.js";
 
 const fields = foundry.data.fields;
 
@@ -12,14 +16,20 @@ function defineActionSchema() {
     actionType: new fields.StringField<string, string, true, false, true>({
       required: true,
       nullable: false,
-      initial: ActionTypes.NONE,
+      initial: ActionTypes.MAJOR,
       choices: Object.values(ActionTypes),
     }),
-    resolution: new fields.StringField<string, string, true, false, true>({
+    resolution: new fields.StringField<
+      ActionResolution,
+      string,
+      true,
+      false,
+      true
+    >({
       required: true,
       nullable: false,
-      initial: ActionResolution.NONE,
-      choices: Object.values(ActionResolution),
+      initial: ActionResolutions.NONE,
+      choices: Object.values(ActionResolutions),
     }),
     condition: new fields.HTMLField<string, string, true, false, true>({
       required: true,
