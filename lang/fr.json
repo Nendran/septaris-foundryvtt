@@ -3,12 +3,6 @@
   "SEPTARIS.Sheet.NPC": "PNJ",
   "SEPTARIS.Sheet.Characteristics": "Caractéristiques",
   "SEPTARIS.Sheet.Skills": "Compétences",
-  "SEPTARIS.Sheet.Action": "Action",
-  "SEPTARIS.Sheet.Ability": "Aptitude",
-  "SEPTARIS.Sheet.Consumable": "Consommable",
-  "SEPTARIS.Sheet.Equipment": "Équipement",
-  "SEPTARIS.Sheet.Weapon": "Arme",
-  "SEPTARIS.Sheet.Armor": "Protection",
   "SEPTARIS.Conflit.Camps.Adventurers": "Aventuriers",
   "SEPTARIS.Conflit.Camps.Opponent": "Adversaires",
   "SEPTARIS.Characteristics.STRENGTH": "Force",
@@ -129,5 +123,12 @@
 
   "SEPTARIS.Item.Resolution.none": "Aucune",
   "SEPTARIS.Item.Resolution.test": "Test",
-  "SEPTARIS.Item.Resolution.attack": "Attaque"
+  "SEPTARIS.Item.Resolution.attack": "Attaque",
+
+  "TYPES.Item.weapon": "Arme",
+  "TYPES.Item.armor": "Protection",
+  "TYPES.Item.equipment": "Équipement",
+  "TYPES.Item.consumable": "Consommable",
+  "TYPES.Item.ability": "Aptitude",
+  "TYPES.Item.action": "Action"
 }

@@ -29,12 +29,12 @@ const ITEM_TEMPLATES = {
 } satisfies Record<ItemType, string>;
 
 const ITEM_LABELS = {
-  [ItemTypes.WEAPON]: "SEPTARIS.Sheet.Weapon",
-  [ItemTypes.ARMOR]: "SEPTARIS.Sheet.Armor",
-  [ItemTypes.EQUIPMENT]: "SEPTARIS.Sheet.Equipment",
-  [ItemTypes.CONSUMABLE]: "SEPTARIS.Sheet.Consumable",
-  [ItemTypes.ABILITY]: "SEPTARIS.Sheet.Ability",
-  [ItemTypes.ACTION]: "SEPTARIS.Sheet.Action",
+  [ItemTypes.WEAPON]: "TYPES.Item.weapon",
+  [ItemTypes.ARMOR]: "TYPES.Item.armor",
+  [ItemTypes.EQUIPMENT]: "TYPES.Item.equipment",
+  [ItemTypes.CONSUMABLE]: "TYPES.Item.consumable",
+  [ItemTypes.ABILITY]: "TYPES.Item.ability",
+  [ItemTypes.ACTION]: "TYPES.Item.action",
 } satisfies Record<ItemType, string>;
 
 const ITEM_HTML_FIELDS = {
