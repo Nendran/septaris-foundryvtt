@@ -135,3 +135,60 @@
   gap: 5px;
   font-size: 0.8rem;
 }
+
+/* =========================================
+   Defense breakdown
+   ========================================= */
+
+.septaris-actor-items .septaris-defense-breakdown {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+
+  min-width: 170px;
+  padding: 8px 12px;
+
+  border: 1px solid var(--color-border-light-2, #8885);
+
+  border-radius: 6px;
+}
+
+.septaris-actor-items .septaris-defense-total {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.septaris-actor-items .septaris-defense-total strong {
+  margin-left: auto;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.septaris-actor-items .septaris-defense-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  padding-top: 6px;
+
+  border-top: 1px solid var(--color-border-light-2, #8885);
+
+  font-size: 0.8rem;
+}
+
+.septaris-actor-items .septaris-defense-detail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.septaris-actor-items .septaris-defense-details input {
+  width: 48px;
+  min-width: 48px;
+  height: 24px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

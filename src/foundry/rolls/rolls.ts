@@ -59,12 +59,29 @@ export const roll = async (
 
   let difficulty = rollOptions.difficulty;
 
-  if (
-    type === "attack" &&
-    (targets[0].actor?.system instanceof CharacterData ||
-      targets[0].actor?.system instanceof NPCData)
-  ) {
-    difficulty = targets[0].actor?.system.defense;
+  if (type === "attack") {
+    const defenderSystem = targets[0]?.actor?.system;
+
+    if (
+      !(defenderSystem instanceof CharacterData) &&
+      !(defenderSystem instanceof NPCData)
+    ) {
+      ui.notifications.error("SEPTARIS.Roll.InvalidTargets", {
+        localize: true,
+      });
+
+      return;
+    }
+
+    difficulty = defenderSystem.defense;
+
+    if (!Number.isSafeInteger(difficulty) || difficulty < 0) {
+      ui.notifications.error("SEPTARIS.Roll.InvalidDefense", {
+        localize: true,
+      });
+
+      return;
+    }
   }
 
   const messageMode = rollOptions.messageMode;
@@ -193,6 +210,7 @@ export const roll = async (
                 kind: "attack",
                 attackerUuid: character.parent.uuid,
                 targetTokenUuid: targets[0].document.uuid,
+                targetDefense: difficulty,
               },
             },
           }
@@ -211,7 +229,11 @@ export const roll = async (
 
       const application = await requestDamageApplication(message.uuid);
 
-      if (!application.applied && !application.alreadyApplied) {
+      if (application.reason === "defenseChanged") {
+        ui.notifications.warn("SEPTARIS.Roll.DefenseChanged", {
+          localize: true,
+        });
+      } else if (!application.applied && !application.alreadyApplied) {
         ui.notifications.warn("SEPTARIS | Aucun dégât appliqué à la cible.");
       }
     } catch (error) {

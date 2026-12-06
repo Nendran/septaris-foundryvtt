@@ -24,6 +24,9 @@ export class MockActor {
     this.updateCalls = [];
     this.flags = new Map();
     this.updateError = null;
+    this.items = {
+      contents: [],
+    };
   }
 
   testUserPermission(user, level) {
@@ -68,6 +71,7 @@ export class MockChatMessage {
       kind: "attack",
       attackerUuid: attacker?.uuid,
       targetTokenUuid: target?.uuid,
+      targetDefense: target?.actor?.system.defense,
     };
   }
 
@@ -118,7 +122,11 @@ export function installDamageFoundry() {
     const system = new Model();
     // Défense d'un PJ : 8 + mod. DEX (+2) + mod. CON (+1) = 11.
     system.characteristics = { dexterity: 14, constitution: 12 };
-    if (Model.name === "NPCData") system.defense = options.defense ?? 12;
+    system.defenseAdjustment = 0;
+
+    if (Model.name === "NPCData") {
+      system.baseDefense = options.defense ?? 12;
+    }
     system.featDice = 10;
     Object.defineProperty(system, "weaponDamage", {
       get: () => options.weaponDamage ?? 3,

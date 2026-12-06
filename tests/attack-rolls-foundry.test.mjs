@@ -143,6 +143,7 @@ function options(overrides = {}) {
 
 function createPJ(name = "Aventurier", stats = {}) {
   const system = new CharacterData();
+  system.defenseAdjustment = 0;
   system.characteristics = {
     strength: 14,
     dexterity: 16,
@@ -176,7 +177,8 @@ function createPJ(name = "Aventurier", stats = {}) {
 
 function createPNJ(name = "Gobelin", defense = 14) {
   const system = new NPCData();
-  system.defense = defense;
+  system.baseDefense = defense;
+  system.defenseAdjustment = 0;
   system.characteristicsModifiers = { strength: 1, dexterity: 0 };
   system.skills = { handtohand: 1, addressing: 1 };
   system.health = { value: 10, max: 10 };

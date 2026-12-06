@@ -200,3 +200,45 @@
 .septaris-item select:disabled {
   cursor: default;
 }
+
+/* =========================================
+   Equipment state
+   ========================================= */
+
+.septaris-item .item-equipment-field {
+  gap: 6px;
+}
+
+.septaris-item .item-equipment-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
+.septaris-item .item-equipment-toggle.is-equipped {
+  color: var(--color-level-success, #32865b);
+  border-color: var(--color-level-success, #32865b);
+  background: rgba(50, 134, 91, 0.1);
+}
+
+.septaris-item .item-equipment-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.septaris-item .item-equipment-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+
+.septaris-item .item-equipment-restriction {
+  font-size: 0.75rem;
+  color: var(--color-level-warning, #b68b36);
+}

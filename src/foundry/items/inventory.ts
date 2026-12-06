@@ -5,6 +5,7 @@ import {
   ItemTypes,
   WeaponTypes,
 } from "../../data/item/types.js";
+import { getEquipmentState } from "../../rules/item/equipment.js";
 
 export interface InventoryItemSource {
   id: string;
@@ -40,6 +41,8 @@ export interface InventoryItemRow {
   equipable: boolean;
   equipped: boolean;
   details: ItemDetail[];
+  canToggleEquipment: boolean;
+  equipmentBlocked: boolean;
 }
 
 export interface ItemGroup extends ItemGroupDefinition {
@@ -267,11 +270,7 @@ function prepareItemRow(
 
   const weight = physical ? getNumber(item.system.weight) : 0;
 
-  const equipable =
-    physical &&
-    [ItemTypes.WEAPON, ItemTypes.ARMOR, ItemTypes.EQUIPMENT].some(
-      (type) => type === item.type,
-    );
+  const equipmentState = getEquipmentState(item);
 
   return {
     id: item.id,
@@ -284,8 +283,7 @@ function prepareItemRow(
     weight,
     totalWeight: quantity * weight,
 
-    equipable,
-    equipped: equipable && item.system.equipped === true,
+    ...equipmentState,
 
     details: prepareDetails(item),
   };

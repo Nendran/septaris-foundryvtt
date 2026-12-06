@@ -62,20 +62,85 @@
 
   {{#if equipable}}
 
-    <span
-      class="actor-item-equipped {{#if equipped}}is-equipped{{/if}}"
-      title="{{#if equipped}}{{localize "SEPTARIS.Item.Field.Equipped"}}{{else}}{{localize "SEPTARIS.Inventory.NotEquipped"}}{{/if}}"
-    >
+    {{#if canManageItems}}
 
-      {{#if equipped}}
-        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-        <span>{{localize "SEPTARIS.Item.Field.Equipped"}}</span>
-      {{else}}
-        <i class="fa-solid fa-shield" aria-hidden="true"></i>
-        <span>{{localize "SEPTARIS.Inventory.NotEquipped"}}</span>
-      {{/if}}
+      <button
+        type="button"
+        class="actor-item-equipped actor-item-equipment-toggle {{#if equipped}}is-equipped{{/if}}"
+        data-item-command="toggle-equipment"
 
-    </span>
+        {{#unless canToggleEquipment}}
+          disabled
+        {{/unless}}
+
+        title="{{#if equipmentBlocked}}{{localize "SEPTARIS.Equipment.Error.invalidQuantity"}}{{else}}{{#if equipped}}{{localize "SEPTARIS.Equipment.Unequip"}}{{else}}{{localize "SEPTARIS.Equipment.Equip"}}{{/if}}{{/if}}"
+        aria-pressed="{{#if equipped}}true{{else}}false{{/if}}"
+      >
+
+        {{#if equipped}}
+
+          <i
+            class="fa-solid fa-shield-halved"
+            aria-hidden="true"
+          ></i>
+
+          <span>
+            {{localize "SEPTARIS.Item.Field.Equipped"}}
+          </span>
+
+        {{else}}
+
+          {{#if equipmentBlocked}}
+
+            <i
+              class="fa-solid fa-lock"
+              aria-hidden="true"
+            ></i>
+
+          {{else}}
+
+            <i
+              class="fa-solid fa-shield"
+              aria-hidden="true"
+            ></i>
+
+          {{/if}}
+
+          <span>
+            {{localize "SEPTARIS.Equipment.Equip"}}
+          </span>
+
+        {{/if}}
+
+      </button>
+
+    {{else}}
+
+      <span
+        class="actor-item-equipped {{#if equipped}}is-equipped{{/if}}"
+      >
+        {{#if equipped}}
+
+          <i
+            class="fa-solid fa-shield-halved"
+            aria-hidden="true"
+          ></i>
+
+          {{localize "SEPTARIS.Item.Field.Equipped"}}
+
+        {{else}}
+
+          <i
+            class="fa-solid fa-shield"
+            aria-hidden="true"
+          ></i>
+
+          {{localize "SEPTARIS.Inventory.NotEquipped"}}
+
+        {{/if}}
+      </span>
+
+    {{/if}}
 
   {{/if}}
 

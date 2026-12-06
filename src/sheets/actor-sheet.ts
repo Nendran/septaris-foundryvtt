@@ -5,6 +5,10 @@ import type { NPCData } from "../data/actor/npc.js";
 import type { SkillKey } from "../data/actor/shared-fields.js";
 import { SYSTEM_PATH } from "../foundry/constants.js";
 import {
+  notifyEquipmentFailure,
+  toggleItemEquipment,
+} from "../foundry/items/equipment.js";
+import {
   getItemGroup,
   type InventoryItemSource,
   type ItemGroup,
@@ -12,6 +16,8 @@ import {
   prepareInventory,
 } from "../foundry/items/inventory.js";
 import { roll } from "../foundry/rolls/rolls.js";
+
+import { readItemSystem } from "../rules/item/equipment.js";
 
 const { HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
@@ -257,13 +263,21 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
 
   private attachItemListeners(htmlElement: HTMLElement): void {
     htmlElement.addEventListener("click", async (event) => {
-      if (!(event.target instanceof Element)) return;
+      if (!(event.target instanceof Element)) {
+        return;
+      }
 
       const control = event.target.closest<HTMLElement>("[data-item-command]");
 
       if (!control) return;
 
       event.preventDefault();
+
+      const button = control instanceof HTMLButtonElement ? control : undefined;
+
+      if (button?.disabled) return;
+
+      if (button) button.disabled = true;
 
       try {
         switch (control.dataset.itemCommand) {
@@ -278,17 +292,26 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
           }
 
           case "open":
-          case "delete": {
+          case "delete":
+          case "toggle-equipment": {
             const row = control.closest<HTMLElement>("[data-item-id]");
 
             const itemId = row?.dataset.itemId;
 
             if (!itemId) return;
 
-            if (control.dataset.itemCommand === "open") {
-              await this.openActorItem(itemId);
-            } else {
-              await this.deleteActorItem(itemId);
+            switch (control.dataset.itemCommand) {
+              case "open":
+                await this.openActorItem(itemId);
+                break;
+
+              case "delete":
+                await this.deleteActorItem(itemId);
+                break;
+
+              case "toggle-equipment":
+                await this.toggleActorItemEquipment(itemId);
+                break;
             }
 
             break;
@@ -300,6 +323,8 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
         ui.notifications.error("SEPTARIS.Inventory.OperationFailed", {
           localize: true,
         });
+      } finally {
+        if (button) button.disabled = false;
       }
     });
   }
@@ -396,13 +421,38 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
 
     if (!isSupportedItemType(item.type)) return;
 
-    // Ne jamais dupliquer un Item déjà intégré
-    // à cet acteur, y compris un acteur synthétique.
+    // Pas de duplication d'un Item déjà intégré.
     if (item.parent?.uuid === this.document.uuid) {
       return item;
     }
 
-    return super._onDropItem(...args);
+    const source = item.toObject();
+
+    const system = readItemSystem(source.system);
+
+    // Le mécanisme natif est suffisant si l'objet
+    // n'est pas équipé.
+    if (system.equipped !== true) {
+      return super._onDropItem(...args);
+    }
+
+    // Création d'une nouvelle instance indépendante.
+    const created = await this.document.createEmbeddedDocuments("Item", [
+      {
+        ...source,
+        _id: undefined,
+        folder: null,
+
+        system: {
+          ...system,
+          equipped: false,
+        },
+      },
+    ]);
+
+    const copy = created[0];
+
+    return copy instanceof Item.implementation ? copy : undefined;
   }
 
   // ------------------------------------------------
@@ -509,5 +559,19 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
     }
 
     return item;
+  }
+
+  private async toggleActorItemEquipment(itemId: string): Promise<void> {
+    if (!this.canManageItems) return;
+
+    const item = this.getActorItem(itemId);
+
+    if (!item) return;
+
+    const result = await toggleItemEquipment(item);
+
+    if (!result.ok) {
+      notifyEquipmentFailure(result.reason);
+    }
   }
 }

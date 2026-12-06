@@ -1,10 +1,15 @@
-import type { ModelPropsFromSchema } from "@common/data/fields.mjs";
+import type {
+  ModelPropsFromSchema,
+  SourceFromSchema,
+} from "@common/data/fields.mjs";
+import { isEquipmentStateValid } from "../../rules/item/equipment.js";
 import { defineEquipableItemSchema } from "./shared-fields.js";
 import {
   type AttackType,
   AttackTypes,
   Handedness,
   type HandednessType,
+  ItemTypes,
   type WeaponType,
   WeaponTypes,
 } from "./types.js";
@@ -91,4 +96,20 @@ export class WeaponData extends foundry.abstract.TypeDataModel<
   declare properties: WeaponProps["properties"];
 
   static override defineSchema = defineWeaponSchema;
+
+  static override validateJoint(data: SourceFromSchema<WeaponSchema>): void {
+    // biome-ignore lint/complexity/noThisInStatic: Preserve Foundry parent validation.
+    super.validateJoint(data);
+
+    if (
+      !isEquipmentStateValid({
+        type: ItemTypes.WEAPON,
+        system: data,
+      })
+    ) {
+      throw new Error(
+        "SEPTARIS | Une arme naturelle ne peut pas être équipée.",
+      );
+    }
+  }
 }

@@ -1,0 +1,96 @@
+
+{{#if equipment.show}}
+
+  <div class="item-field item-equipment-field">
+
+    <span>
+      {{localize "SEPTARIS.Item.Field.Equipped"}}
+    </span>
+
+    {{#if equipment.canManage}}
+
+      <button
+        type="button"
+        class="item-equipment-toggle {{#if equipment.equipped}}is-equipped{{/if}}"
+        data-item-equipment-toggle
+
+        {{#unless equipment.canToggleEquipment}}
+          disabled
+        {{/unless}}
+
+        aria-pressed="{{#if equipment.equipped}}true{{else}}false{{/if}}"
+        title="{{#if equipment.equipmentBlocked}}{{localize "SEPTARIS.Equipment.Error.invalidQuantity"}}{{else}}{{#if equipment.equipped}}{{localize "SEPTARIS.Equipment.Unequip"}}{{else}}{{localize "SEPTARIS.Equipment.Equip"}}{{/if}}{{/if}}"
+      >
+
+        {{#if equipment.equipped}}
+
+          <i
+            class="fa-solid fa-shield-halved"
+            aria-hidden="true"
+          ></i>
+
+          {{localize "SEPTARIS.Equipment.Unequip"}}
+
+        {{else}}
+
+          {{#if equipment.equipmentBlocked}}
+
+            <i
+              class="fa-solid fa-lock"
+              aria-hidden="true"
+            ></i>
+
+          {{else}}
+
+            <i
+              class="fa-solid fa-shield"
+              aria-hidden="true"
+            ></i>
+
+          {{/if}}
+
+          {{localize "SEPTARIS.Equipment.Equip"}}
+
+        {{/if}}
+
+      </button>
+
+      {{#if equipment.equipmentBlocked}}
+
+        <small class="item-equipment-restriction">
+          {{localize "SEPTARIS.Equipment.Error.invalidQuantity"}}
+        </small>
+
+      {{/if}}
+
+    {{else}}
+
+      <span class="item-equipment-status">
+
+        {{#if equipment.equipped}}
+
+          <i
+            class="fa-solid fa-shield-halved"
+            aria-hidden="true"
+          ></i>
+
+          {{localize "SEPTARIS.Item.Field.Equipped"}}
+
+        {{else}}
+
+          <i
+            class="fa-solid fa-shield"
+            aria-hidden="true"
+          ></i>
+
+          {{localize "SEPTARIS.Inventory.NotEquipped"}}
+
+        {{/if}}
+
+      </span>
+
+    {{/if}}
+
+  </div>
+
+{{/if}}

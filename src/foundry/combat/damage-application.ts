@@ -12,12 +12,14 @@ export interface DamageResult {
   alreadyApplied: boolean;
   damage: number;
   remainingHealth: number;
+  reason?: "defenseChanged";
 }
 
 interface AttackMetadata {
   kind: "attack";
   attackerUuid: string;
   targetTokenUuid: string;
+  targetDefense: number;
 }
 
 const SCOPE = "septaris";
@@ -28,7 +30,9 @@ const HISTORY_LIMIT = 100;
 const pendingUpdates = new Map<string, Promise<void>>();
 
 function isAttackMetadata(value: unknown): value is AttackMetadata {
-  if (typeof value !== "object" || value === null) return false;
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
 
   const data = value as Record<string, unknown>;
 
@@ -37,7 +41,10 @@ function isAttackMetadata(value: unknown): value is AttackMetadata {
     typeof data.attackerUuid === "string" &&
     data.attackerUuid.length > 0 &&
     typeof data.targetTokenUuid === "string" &&
-    data.targetTokenUuid.length > 0
+    data.targetTokenUuid.length > 0 &&
+    typeof data.targetDefense === "number" &&
+    Number.isSafeInteger(data.targetDefense) &&
+    data.targetDefense >= 0
   );
 }
 
@@ -171,14 +178,34 @@ export async function applyDamageFromAttack(
 
   // Les informations de la cible sont relues sur la session MJ.
   return serializeUpdate(defender.uuid, async () => {
+    // Relire les modèles après l'attente éventuelle
+    // dans la file de traitement.
+    const currentAttackerSystem = attacker.system;
+    const currentDefenderSystem = defender.system;
+
+    if (
+      !(currentAttackerSystem instanceof CharacterData) &&
+      !(currentAttackerSystem instanceof NPCData)
+    ) {
+      throw new Error("SEPTARIS | Modèle d'attaquant invalide");
+    }
+
+    if (
+      !(currentDefenderSystem instanceof CharacterData) &&
+      !(currentDefenderSystem instanceof NPCData)
+    ) {
+      throw new Error("SEPTARIS | Modèle de défenseur invalide");
+    }
+
     const rawHistory: unknown = defender.getFlag(SCOPE, HISTORY_FLAG);
 
     const history: string[] = Array.isArray(rawHistory)
       ? rawHistory.filter((value): value is string => typeof value === "string")
       : [];
 
-    const currentHealth = defenderSystem.health.value;
+    const currentHealth = currentDefenderSystem.health.value;
 
+    // Préserver l'idempotence des attaques.
     if (history.includes(request.messageUuid)) {
       return {
         applied: false,
@@ -188,21 +215,48 @@ export async function applyDamageFromAttack(
       };
     }
 
+    // ------------------------------------------------
+    // Vérification de la défense
+    // ------------------------------------------------
+
+    const currentDefense = currentDefenderSystem.defense;
+
+    if (!Number.isSafeInteger(currentDefense) || currentDefense < 0) {
+      throw new Error("SEPTARIS | Défense de la cible invalide");
+    }
+
+    if (currentDefense !== metadata.targetDefense) {
+      return {
+        applied: false,
+        alreadyApplied: false,
+        damage: 0,
+        remainingHealth: currentHealth,
+        reason: "defenseChanged",
+      };
+    }
+
+    // ------------------------------------------------
+    // Résolution de l'attaque
+    // ------------------------------------------------
+
     const total = readRollTotal(message.rolls[0]);
 
     const featSuccess =
-      attackerSystem instanceof CharacterData &&
+      currentAttackerSystem instanceof CharacterData &&
       message.rolls.length > 1 &&
-      readRollTotal(message.rolls[1]) === attackerSystem.featDice;
+      readRollTotal(message.rolls[1]) === currentAttackerSystem.featDice;
 
     const resolution = resolveAction({
       total,
-      target: defenderSystem.defense,
+      target: currentDefense,
       featSuccess,
     });
 
     const damage = resolution.success
-      ? calculateDamage(resolution.finalMargin, attackerSystem.weaponDamage)
+      ? calculateDamage(
+          resolution.finalMargin,
+          currentAttackerSystem.weaponDamage,
+        )
       : 0;
 
     if (!Number.isSafeInteger(damage) || damage < 0) {
@@ -220,9 +274,13 @@ export async function applyDamageFromAttack(
 
     const remainingHealth = Math.max(0, currentHealth - damage);
 
-    // Les PV et l'historique sont enregistrés ensemble.
+    // ------------------------------------------------
+    // Persistance
+    // ------------------------------------------------
+
     await defender.update({
       "system.health.value": remainingHealth,
+
       [`flags.${SCOPE}.${HISTORY_FLAG}`]: [
         ...history.slice(-(HISTORY_LIMIT - 1)),
         request.messageUuid,

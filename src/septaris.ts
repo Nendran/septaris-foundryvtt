@@ -15,6 +15,7 @@ import {
 } from "./foundry/combat/constants.js";
 import { SYSTEM_ID } from "./foundry/constants.js";
 import { registerHandlebarsHelpers } from "./foundry/handlebars.js";
+import { registerEquipmentHooks } from "./foundry/items/equipment.js";
 import { localizeLabel } from "./foundry/localisation.js";
 import { registerDamageRequests } from "./foundry/network/damage-requests.js";
 import { SeptarisCharacterSheet } from "./sheets/character-sheet.js";
@@ -25,6 +26,7 @@ import { SeptarisNPCSheet } from "./sheets/npc-sheet.js";
 
 Hooks.once("init", () => {
   registerDamageRequests();
+  registerEquipmentHooks();
   CONFIG.Actor.dataModels.character = CharacterData;
   CONFIG.Actor.dataModels.npc = NPCData;
 

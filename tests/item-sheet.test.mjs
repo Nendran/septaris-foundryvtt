@@ -81,20 +81,19 @@ const contracts = {
       "range",
       "handedness",
       "weight",
-      "equipped",
     ],
   },
 
   armor: {
     label: "TYPES.Item.armor",
     htmlFields: ["description", "properties"],
-    fields: ["armorType", "defenseBonus", "weight", "equipped"],
+    fields: ["armorType", "defenseBonus", "weight"],
   },
 
   equipment: {
     label: "TYPES.Item.equipment",
     htmlFields: ["description"],
-    fields: ["quantity", "weight", "equipped"],
+    fields: ["quantity", "weight"],
   },
 
   consumable: {
@@ -191,6 +190,7 @@ describe("Item — Configuration de la fiche", () => {
     const expected = [
       `${templatePath}/item-header.hbs`,
       `${templatePath}/item-rich-text.hbs`,
+      `${templatePath}/equipment-state.hbs`,
       ...Object.keys(contracts).map((type) => `${templatePath}/${type}.hbs`),
     ];
 
@@ -200,6 +200,7 @@ describe("Item — Configuration de la fiche", () => {
       "item-sheet",
       "item-header",
       "item-rich-text",
+      "equipment-state",
       ...Object.keys(contracts),
     ]) {
       assert.ok(readTemplate(name).length > 0);

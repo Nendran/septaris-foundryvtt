@@ -167,5 +167,23 @@
   "SEPTARIS.Inventory.DeleteConfirm": "Confirmer la suppression de cet élément de l'acteur ? Cette opération est définitive.",
   "SEPTARIS.Inventory.OperationFailed": "Impossible d'effectuer cette opération.",
 
-  "SEPTARIS.Inventory.NotesPlaceholder": "Les notes ne sont pas encore disponibles."
+  "SEPTARIS.Inventory.NotesPlaceholder": "Les notes ne sont pas encore disponibles.",
+
+  "SEPTARIS.Equipment.Equip": "Équiper",
+  "SEPTARIS.Equipment.Unequip": "Déséquiper",
+
+  "SEPTARIS.Equipment.Error.unsupported": "Cet objet ne peut pas être équipé.",
+  "SEPTARIS.Equipment.Error.naturalWeapon": "Une arme naturelle est toujours disponible et ne nécessite pas d'équipement.",
+  "SEPTARIS.Equipment.Error.invalidQuantity": "La quantité doit être égale à 1 pour équiper cet objet.",
+  "SEPTARIS.Equipment.Error.notEmbedded": "Seul un objet intégré à un acteur peut être équipé.",
+  "SEPTARIS.Equipment.Error.permission": "Vous ne disposez pas des permissions nécessaires pour modifier cet équipement.",
+  "SEPTARIS.Equipment.Error.updateRejected": "La modification de l'état équipé a été refusée.",
+
+  "SEPTARIS.Defense.Total": "Défense",
+  "SEPTARIS.Defense.Base": "Base",
+  "SEPTARIS.Defense.Protections": "Protections",
+  "SEPTARIS.Defense.Adjustment": "Ajustement",
+
+  "SEPTARIS.Roll.InvalidDefense": "La défense de la cible est invalide.",
+  "SEPTARIS.Roll.DefenseChanged": "La défense de la cible a changé depuis le jet. Les dégâts n'ont pas été appliqués automatiquement."
 }

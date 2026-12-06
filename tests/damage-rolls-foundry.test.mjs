@@ -134,6 +134,7 @@ function options(overrides = {}) {
 
 function createCharacter(name = "PJ", weaponDamage = 0) {
   const system = new CharacterData();
+  system.defenseAdjustment = 0;
   system.characteristics = {
     strength: 14,
     dexterity: 14,
@@ -170,7 +171,8 @@ function createCharacter(name = "PJ", weaponDamage = 0) {
 
 function createNPC(name = "PNJ", defense = 12, weaponDamage = 0) {
   const system = new NPCData();
-  system.defense = defense;
+  system.baseDefense = defense;
+  system.defenseAdjustment = 0;
   system.characteristicsModifiers = { strength: 1, dexterity: 0 };
   system.skills = { handtohand: 1 };
   system.health = { value: 10, max: 10 };

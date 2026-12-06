@@ -44,20 +44,52 @@
       <span>/ {{system.health.max}}</span>
     </div>
 
-    <div class="septaris-defense">
-      <span>🛡 Défense : {{system.defense}}</span>
+  <div class="septaris-defense septaris-defense-breakdown">
 
-      <label>
-        Équipement
+    <div class="septaris-defense-total">
+
+      <i
+        class="fa-solid fa-shield"
+        aria-hidden="true"
+      ></i>
+
+      <span>
+        {{localize "SEPTARIS.Defense.Total"}}
+      </span>
+
+      <strong>{{system.defense}}</strong>
+
+    </div>
+
+    <div class="septaris-defense-details">
+
+      <span class="septaris-defense-detail">
+        {{localize "SEPTARIS.Defense.Base"}} :
+        <strong>{{system.baseDefense}}</strong>
+      </span>
+
+      <span class="septaris-defense-detail">
+        {{localize "SEPTARIS.Defense.Protections"}} :
+        <strong>+{{system.armorDefenseBonus}}</strong>
+      </span>
+
+      <label class="septaris-defense-detail">
+        {{localize "SEPTARIS.Defense.Adjustment"}}
+
         <input
           type="number"
-          name="system.defenseBonus"
-          value="{{system.defenseBonus}}"
+          name="system.defenseAdjustment"
+          value="{{system.defenseAdjustment}}"
           min="0"
           step="1"
+          required
+          {{#unless canManageItems}}disabled{{/unless}}
         />
       </label>
+
     </div>
+
+  </div>
     <span title="Prouesse">🎲: D{{system.featDice}}</span>
     <span title="Vitesse">🏃: {{system.speed}}</span>
     <button title="Jet" id="attack">🎲 Attaque</button>

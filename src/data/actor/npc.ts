@@ -6,6 +6,7 @@ import type {
   characteristicsModifiers,
   Proficiency,
 } from "../../rules/character/types.js";
+import { calculateArmorDefenseBonus } from "../../rules/item/armor.js";
 import { defineSharedSchema, type SkillKey } from "./shared-fields.js";
 
 function defineNPCSchema() {
@@ -13,7 +14,7 @@ function defineNPCSchema() {
 
   return {
     ...sharedSchema,
-    defense: new fields.NumberField<number, number, true, false, true>({
+    baseDefense: new fields.NumberField<number, number, true, false, true>({
       required: true,
       nullable: false,
       integer: true,
@@ -41,7 +42,9 @@ export class NPCData extends foundry.abstract.TypeDataModel<
 
   declare characteristics: NPCProps["characteristics"];
 
-  declare defense: NPCProps["defense"];
+  declare baseDefense: NPCProps["baseDefense"];
+
+  declare defenseAdjustment: NPCProps["defenseAdjustment"];
 
   declare skills: NPCProps["skills"];
 
@@ -55,6 +58,14 @@ export class NPCData extends foundry.abstract.TypeDataModel<
 
   get weaponDamage(): number {
     return 0;
+  }
+
+  get armorDefenseBonus(): number {
+    return calculateArmorDefenseBonus(this.parent?.items?.contents ?? []);
+  }
+
+  get defense(): number {
+    return this.baseDefense + this.armorDefenseBonus + this.defenseAdjustment;
   }
 
   async takeDamage(damage: number) {

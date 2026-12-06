@@ -68,6 +68,12 @@ class MockElement {
 
 globalThis.Element = MockElement;
 
+class MockHTMLButtonElement extends MockElement {
+  disabled = false;
+}
+
+globalThis.HTMLButtonElement = MockHTMLButtonElement;
+
 // --------------------------------------------------
 // Mocks Foundry
 // --------------------------------------------------

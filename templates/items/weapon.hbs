@@ -81,15 +81,7 @@
       />
     </label>
 
-    <label class="item-field item-checkbox">
-      <input
-        type="checkbox"
-        name="system.equipped"
-        {{checked system.equipped}}
-      />
-
-      <span>{{localize "SEPTARIS.Item.Field.Equipped"}}</span>
-    </label>
+    {{> "systems/septaris/templates/items/equipment-state.hbs"}}
 
   </div>
 

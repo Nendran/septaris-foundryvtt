@@ -8,6 +8,7 @@ import type {
   characteristicsModifiers,
   Proficiency,
 } from "../../rules/character/types.js";
+import { calculateArmorDefenseBonus } from "../../rules/item/armor.js";
 import { defineSharedSchema, type SkillKey } from "./shared-fields.js";
 
 const fields = foundry.data.fields;
@@ -34,13 +35,6 @@ function defineCharacterSchema() {
       initial: 10,
       step: 2,
       choices: [6, 8, 10],
-    }),
-    defenseBonus: new fields.NumberField<number, number, true, false, true>({
-      required: true,
-      nullable: false,
-      integer: true,
-      min: 0,
-      initial: 0,
     }),
   };
 }
@@ -69,15 +63,23 @@ export class CharacterData extends foundry.abstract.TypeDataModel<
 
   declare characteristicsModifiers: characteristicsModifiers;
 
-  declare defenseBonus: CharacterProps["defenseBonus"];
+  declare defenseAdjustment: CharacterProps["defenseAdjustment"];
 
   static override defineSchema = defineCharacterSchema;
 
-  get defense(): number {
+  get baseDefense(): number {
     return calculateDefense(
       this.characteristics.dexterity,
       this.characteristics.constitution,
     );
+  }
+
+  get armorDefenseBonus(): number {
+    return calculateArmorDefenseBonus(this.parent?.items?.contents ?? []);
+  }
+
+  get defense(): number {
+    return this.baseDefense + this.armorDefenseBonus + this.defenseAdjustment;
   }
 
   get weaponDamage(): number {

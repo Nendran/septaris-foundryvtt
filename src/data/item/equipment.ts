@@ -1,5 +1,10 @@
-import type { ModelPropsFromSchema } from "@common/data/fields.mjs";
+import type {
+  ModelPropsFromSchema,
+  SourceFromSchema,
+} from "@common/data/fields.mjs";
+import { isEquipmentStateValid } from "../../rules/item/equipment.js";
 import { defineEquipableItemSchema } from "./shared-fields.js";
+import { ItemTypes } from "./types.js";
 
 function defineEquipmentSchema() {
   const sharedSchema = defineEquipableItemSchema();
@@ -25,4 +30,20 @@ export class EquipmentData extends foundry.abstract.TypeDataModel<
   declare equipped: EquipmentProps["equipped"];
 
   static override defineSchema = defineEquipmentSchema;
+
+  static override validateJoint(data: SourceFromSchema<EquipmentSchema>): void {
+    // biome-ignore lint/complexity/noThisInStatic: Preserve Foundry parent validation.
+    super.validateJoint(data);
+
+    if (
+      !isEquipmentStateValid({
+        type: ItemTypes.EQUIPMENT,
+        system: data,
+      })
+    ) {
+      throw new Error(
+        "SEPTARIS | Un équipement équipé doit avoir une quantité égale à 1.",
+      );
+    }
+  }
 }

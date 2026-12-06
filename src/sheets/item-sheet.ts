@@ -1,3 +1,4 @@
+import type { HandlebarsRenderOptions } from "@client/applications/api/_module.mjs";
 import {
   AbilityActivations,
   ActionResolutions,
@@ -10,6 +11,12 @@ import {
   WeaponTypes,
 } from "../data/item/types.js";
 import { SYSTEM_PATH } from "../foundry/constants.js";
+
+import {
+  notifyEquipmentFailure,
+  prepareItemEquipment,
+  toggleItemEquipment,
+} from "../foundry/items/equipment.js";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -89,6 +96,7 @@ export class SeptarisItemSheet extends SeptarisItemSheetBase {
       templates: [
         `${TEMPLATE_PATH}/item-header.hbs`,
         `${TEMPLATE_PATH}/item-rich-text.hbs`,
+        `${TEMPLATE_PATH}/equipment-state.hbs`,
         ...Object.values(ITEM_TEMPLATES),
       ],
       scrollable: [".item-sheet-body"],
@@ -135,6 +143,8 @@ export class SeptarisItemSheet extends SeptarisItemSheetBase {
       typeLabel: ITEM_LABELS[type],
       bodyTemplate: ITEM_TEMPLATES[type],
 
+      equipment: prepareItemEquipment(item, this.isEditable),
+
       selectedHandedness: String(system.handedness ?? ""),
 
       choices: {
@@ -167,8 +177,12 @@ export class SeptarisItemSheet extends SeptarisItemSheetBase {
     const [, form, formData] = args;
 
     const extendedFormData = formData as typeof formData & {
-      set(name: string, value: null): void;
+      set(name: string, value: null | boolean): void;
     };
+
+    // ------------------------------------------------
+    // Valeurs numériques nullables
+    // ------------------------------------------------
 
     for (const name of ["system.range", "system.cost"]) {
       const input = form.elements.namedItem(name);
@@ -182,6 +196,68 @@ export class SeptarisItemSheet extends SeptarisItemSheetBase {
       }
     }
 
+    // ------------------------------------------------
+    // Changement de catégorie d'une arme
+    // ------------------------------------------------
+
+    if (this.document.type === ItemTypes.WEAPON) {
+      const system = this.document.toObject().system as Record<string, unknown>;
+
+      const weaponType = formData.get("system.weaponType");
+
+      const validWeaponType =
+        weaponType === WeaponTypes.NATURAL ||
+        weaponType === WeaponTypes.MANUFACTURED;
+
+      if (validWeaponType && weaponType !== system.weaponType) {
+        // Une arme qui change de catégorie ne doit
+        // jamais conserver son ancien état équipé.
+        extendedFormData.set("system.equipped", false);
+      }
+    }
+
     return super._prepareSubmitData(...args);
+  }
+
+  override _attachPartListeners(
+    partId: string,
+    htmlElement: HTMLElement,
+    options: HandlebarsRenderOptions,
+  ): void {
+    super._attachPartListeners(partId, htmlElement, options);
+
+    if (partId !== "form") return;
+
+    const button = htmlElement.querySelector<HTMLButtonElement>(
+      "[data-item-equipment-toggle]",
+    );
+
+    if (!button) return;
+
+    button.addEventListener("click", async (event) => {
+      event.preventDefault();
+
+      if (!this.isEditable || button.disabled) {
+        return;
+      }
+
+      button.disabled = true;
+
+      try {
+        const result = await toggleItemEquipment(this.document);
+
+        if (!result.ok) {
+          notifyEquipmentFailure(result.reason);
+        }
+      } catch (error) {
+        console.error("SEPTARIS | Erreur d'équipement", error);
+
+        ui.notifications.error("SEPTARIS.Inventory.OperationFailed", {
+          localize: true,
+        });
+      } finally {
+        button.disabled = false;
+      }
+    });
   }
 }

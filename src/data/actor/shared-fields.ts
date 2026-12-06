@@ -82,5 +82,18 @@ export function defineSharedSchema() {
       survival: proficiencyField(),
       traditions: proficiencyField(),
     }),
+    defenseAdjustment: new fields.NumberField<
+      number,
+      number,
+      true,
+      false,
+      true
+    >({
+      required: true,
+      nullable: false,
+      integer: true,
+      min: 0,
+      initial: 0,
+    }),
   };
 }
