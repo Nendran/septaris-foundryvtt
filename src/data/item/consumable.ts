@@ -1,6 +1,6 @@
 import type { ModelPropsFromSchema } from "@common/data/fields.mjs";
 import { definePhysicalItemSchema } from "./shared-fields.js";
-import { ActionTypes } from "./types.js";
+import { type ActionType, ActionTypes } from "./types.js";
 
 const fields = foundry.data.fields;
 
@@ -14,7 +14,7 @@ function defineConsumableSchema() {
       nullable: false,
       initial: "",
     }),
-    actionType: new fields.StringField<string, string, true, false, true>({
+    actionType: new fields.StringField<ActionType, string, true, false, true>({
       required: true,
       nullable: false,
       initial: ActionTypes.NONE,

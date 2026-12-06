@@ -3,6 +3,7 @@ import { defineSharedSchema } from "./shared-fields.js";
 import {
   type ActionResolution,
   ActionResolutions,
+  type ActionType,
   ActionTypes,
 } from "./types.js";
 
@@ -13,7 +14,7 @@ function defineActionSchema() {
 
   return {
     ...sharedSchema,
-    actionType: new fields.StringField<string, string, true, false, true>({
+    actionType: new fields.StringField<ActionType, string, true, false, true>({
       required: true,
       nullable: false,
       initial: ActionTypes.MAJOR,

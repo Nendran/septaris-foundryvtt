@@ -6,6 +6,7 @@ import { ActionData } from "./data/item/action.js";
 import { ArmorData } from "./data/item/armor.js";
 import { ConsumableData } from "./data/item/consumable.js";
 import { EquipmentData } from "./data/item/equipment.js";
+import { ItemTypes } from "./data/item/types.js";
 import { WeaponData } from "./data/item/weapon.js";
 import { SeptarisCombatDocument } from "./documents/septaris-combat.js";
 import {
@@ -26,12 +27,12 @@ Hooks.once("init", () => {
   CONFIG.Actor.dataModels.character = CharacterData;
   CONFIG.Actor.dataModels.npc = NPCData;
 
-  CONFIG.Item.dataModels.weapon = WeaponData;
-  CONFIG.Item.dataModels.armor = ArmorData;
-  CONFIG.Item.dataModels.equipment = EquipmentData;
-  CONFIG.Item.dataModels.consumable = ConsumableData;
-  CONFIG.Item.dataModels.ability = AbilityData;
-  CONFIG.Item.dataModels.action = ActionData;
+  CONFIG.Item.dataModels[ItemTypes.WEAPON] = WeaponData;
+  CONFIG.Item.dataModels[ItemTypes.ARMOR] = ArmorData;
+  CONFIG.Item.dataModels[ItemTypes.EQUIPMENT] = EquipmentData;
+  CONFIG.Item.dataModels[ItemTypes.CONSUMABLE] = ConsumableData;
+  CONFIG.Item.dataModels[ItemTypes.ABILITY] = AbilityData;
+  CONFIG.Item.dataModels[ItemTypes.ACTION] = ActionData;
 
   CONFIG.Combat.documentClass = SeptarisCombatDocument;
 
