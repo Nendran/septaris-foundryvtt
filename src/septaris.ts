@@ -1,6 +1,12 @@
 /// <reference types="@dfreds/foundry-types" />
 import { CharacterData } from "./data/actor/character.js";
 import { NPCData } from "./data/actor/npc.js";
+import { AbilityData } from "./data/item/ability.js";
+import { ActionData } from "./data/item/action.js";
+import { ArmorData } from "./data/item/armor.js";
+import { ConsumableData } from "./data/item/consumable.js";
+import { EquipmentData } from "./data/item/equipment.js";
+import { WeaponData } from "./data/item/weapon.js";
 import { SeptarisCombatDocument } from "./documents/septaris-combat.js";
 import {
   RESOURCES_ACTION_FLAG,
@@ -19,6 +25,13 @@ Hooks.once("init", () => {
   registerDamageRequests();
   CONFIG.Actor.dataModels.character = CharacterData;
   CONFIG.Actor.dataModels.npc = NPCData;
+
+  CONFIG.Item.dataModels.weapon = WeaponData;
+  CONFIG.Item.dataModels.armor = ArmorData;
+  CONFIG.Item.dataModels.equipment = EquipmentData;
+  CONFIG.Item.dataModels.consumable = ConsumableData;
+  CONFIG.Item.dataModels.ability = AbilityData;
+  CONFIG.Item.dataModels.action = ActionData;
 
   CONFIG.Combat.documentClass = SeptarisCombatDocument;
 
