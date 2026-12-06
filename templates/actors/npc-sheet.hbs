@@ -81,21 +81,136 @@
   </section>
 
   {{! Sheet Body }}
+  
+  {{! Sheet Tab Navigation }}
+
+  <nav
+    class="sheet-tabs tabs"
+    role="tablist"
+    data-group="primary"
+  >
+
+    {{#each tabs as |tab|}}
+
+      <a
+        class="dg-tab {{tab.cssClass}}"
+        role="tab"
+        id="{{../tabFieldId}}-tab-{{tab.id}}"
+        data-action="tab"
+        data-group="{{tab.group}}"
+        data-tab="{{tab.id}}"
+        aria-controls="{{../tabFieldId}}-panel-{{tab.id}}"
+        aria-selected="{{tab.active}}"
+        tabindex="{{#if tab.active}}0{{else}}-1{{/if}}"
+      >
+        {{localize tab.label}}
+      </a>
+
+    {{/each}}
+
+  </nav>
+
+  {{! Sheet Body }}
+
   <section class="sheet-body">
 
-    <div class="biography {{tabs.resume.cssClass}}" data-group="primary" data-tab="resume" role="tabpanel">
+    {{! Résumé }}
+
+    <div
+      class="tab biography {{tabs.resume.cssClass}}"
+      data-group="primary"
+      data-tab="resume"
+      role="tabpanel"
+      id="{{tabFieldId}}-panel-resume"
+    >
+
       <div class="skills">
+
         <h2>{{localize "SEPTARIS.Sheet.Skills"}}</h2>
+
         <div class="skills-list">
+
           {{#each system.skills as |proficiency name|}}
-            <div class="skill" data-action="update-skill" data-skill="{{name}}">
-              <span title={{proficiencyName proficiency }}>
-                {{skillProficiency proficiency}} {{skillName name}}
+
+            <div
+              class="skill"
+              data-action="update-skill"
+              data-skill="{{name}}"
+            >
+              <span title="{{proficiencyName proficiency}}">
+                {{skillProficiency proficiency}}
+                {{skillName name}}
               </span>
             </div>
+
           {{/each}}
+
         </div>
+
       </div>
+
     </div>
+
+    {{! Actions }}
+
+    <div
+      class="tab items {{tabs.actions.cssClass}}"
+      data-group="primary"
+      data-tab="actions"
+      role="tabpanel"
+      id="{{tabFieldId}}-panel-actions"
+    >
+
+      {{> "systems/septaris/templates/actors/parts/actions.hbs"}}
+
+    </div>
+
+    {{! Aptitudes }}
+
+    <div
+      class="tab items {{tabs.abilities.cssClass}}"
+      data-group="primary"
+      data-tab="abilities"
+      role="tabpanel"
+      id="{{tabFieldId}}-panel-abilities"
+    >
+
+      {{> "systems/septaris/templates/actors/parts/abilities.hbs"}}
+
+    </div>
+
+    {{! Inventaire }}
+
+    <div
+      class="tab items {{tabs.inventory.cssClass}}"
+      data-group="primary"
+      data-tab="inventory"
+      role="tabpanel"
+      id="{{tabFieldId}}-panel-inventory"
+    >
+
+      {{> "systems/septaris/templates/actors/parts/inventory.hbs"}}
+
+    </div>
+
+    {{! Notes — uniquement pour les PJ }}
+
+    {{#if tabs.notes}}
+
+      <div
+        class="tab items {{tabs.notes.cssClass}}"
+        data-group="primary"
+        data-tab="notes"
+        role="tabpanel"
+        id="{{tabFieldId}}-panel-notes"
+      >
+
+        <p>{{localize "SEPTARIS.Inventory.NotesPlaceholder"}}</p>
+
+      </div>
+
+    {{/if}}
+
   </section>
+
 </section>

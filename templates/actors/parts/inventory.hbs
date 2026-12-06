@@ -1,0 +1,48 @@
+<section
+  class="actor-items-panel"
+  data-inventory-panel
+>
+
+  <div class="actor-inventory-toolbar">
+
+    <input
+      class="actor-inventory-search"
+      type="search"
+      data-inventory-search
+      value="{{inventorySearch}}"
+      placeholder="{{localize "SEPTARIS.Inventory.Search"}}"
+      aria-label="{{localize "SEPTARIS.Inventory.Search"}}"
+      autocomplete="off"
+    />
+
+    <div class="actor-inventory-summary">
+
+      <span class="actor-inventory-count">
+        {{localize "SEPTARIS.Inventory.ItemCount"}} :
+        {{inventory.itemCount}}
+      </span>
+
+      <span class="actor-inventory-total">
+
+        {{localize "SEPTARIS.Inventory.TotalWeight"}} :
+
+        <strong>
+          {{numberFormat inventory.totalWeight decimals=2}} kg
+        </strong>
+
+      </span>
+
+    </div>
+
+  </div>
+
+  {{#each inventory.inventoryGroups as |group|}}
+
+    {{> "systems/septaris/templates/actors/parts/item-group.hbs"
+      group
+      canManageItems=../canManageItems
+    }}
+
+  {{/each}}
+
+</section>

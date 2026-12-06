@@ -1,0 +1,278 @@
+/* =========================================
+   Septaris — Actor Items
+   ========================================= */
+
+.septaris-actor-items {
+  --actor-item-spacing: 10px;
+  --actor-item-radius: 5px;
+  --actor-item-border: var(--color-border-light-2, rgba(128, 128, 128, 0.35));
+  --actor-item-surface: rgba(128, 128, 128, 0.08);
+  --actor-item-hover: rgba(128, 128, 128, 0.12);
+}
+
+/* =========================================
+   Layout
+   ========================================= */
+
+.septaris-actor-items .window-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.septaris-actor-items .window-content > .flexcol {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.septaris-actor-items .sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.septaris-actor-items .sheet-tabs {
+  flex-shrink: 0;
+}
+
+.septaris-actor-items .actor-items-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--actor-item-spacing);
+  padding: 8px 4px;
+  min-width: 0;
+}
+
+/* =========================================
+   Inventory toolbar
+   ========================================= */
+
+.septaris-actor-items .actor-inventory-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--actor-item-border);
+}
+
+.septaris-actor-items .actor-inventory-search {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 32px;
+}
+
+.septaris-actor-items .actor-inventory-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.85rem;
+}
+
+.septaris-actor-items .actor-inventory-count {
+  opacity: 0.75;
+}
+
+.septaris-actor-items .actor-inventory-total {
+  white-space: nowrap;
+}
+
+/* =========================================
+   Item groups
+   ========================================= */
+
+.septaris-actor-items .actor-item-group {
+  border: 1px solid var(--actor-item-border);
+  border-radius: var(--actor-item-radius);
+  min-width: 0;
+}
+
+.septaris-actor-items .actor-item-group-header {
+  padding: 9px 12px;
+  cursor: pointer;
+  background: var(--actor-item-surface);
+  font-weight: 600;
+}
+
+.septaris-actor-items .actor-item-group-header:hover {
+  background: var(--actor-item-hover);
+}
+
+.septaris-actor-items .actor-item-group-count {
+  float: right;
+  font-weight: 400;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.septaris-actor-items .actor-item-group[open] > .actor-item-group-header {
+  border-bottom: 1px solid var(--actor-item-border);
+}
+
+.septaris-actor-items .actor-item-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+}
+
+/* =========================================
+   Item list
+   ========================================= */
+
+.septaris-actor-items .actor-item-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.septaris-actor-items .actor-item-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 56px;
+  padding: 7px;
+  border-bottom: 1px solid var(--actor-item-border);
+}
+
+.septaris-actor-items .actor-item-row:last-child {
+  border-bottom: none;
+}
+
+.septaris-actor-items .actor-item-row:hover {
+  background: var(--actor-item-hover);
+}
+
+.septaris-actor-items .actor-item-row[hidden],
+.septaris-actor-items .actor-item-empty[hidden] {
+  display: none;
+}
+
+/* =========================================
+   Image and name
+   ========================================= */
+
+.septaris-actor-items .actor-item-image {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border: 1px solid var(--actor-item-border);
+  border-radius: var(--actor-item-radius);
+}
+
+.septaris-actor-items .actor-item-info {
+  flex: 1 1 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.septaris-actor-items .actor-item-name {
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.septaris-actor-items .actor-item-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+
+/* =========================================
+   Physical properties
+   ========================================= */
+
+.septaris-actor-items .actor-item-quantity {
+  min-width: 35px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.septaris-actor-items .actor-item-weight {
+  min-width: 75px;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================
+   Equipped status
+   ========================================= */
+
+.septaris-actor-items .actor-item-equipped {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 95px;
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.septaris-actor-items .actor-item-equipped.is-equipped {
+  color: var(--color-level-success, #32865b);
+  opacity: 1;
+}
+
+/* =========================================
+   Item controls
+   ========================================= */
+
+.septaris-actor-items .actor-item-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.septaris-actor-items .actor-item-controls a,
+.septaris-actor-items .actor-item-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.septaris-actor-items .actor-item-controls [data-item-command="delete"]:hover {
+  color: var(--color-level-error, #a63b3b);
+}
+
+/* =========================================
+   Add item
+   ========================================= */
+
+.septaris-actor-items .actor-item-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 30px;
+  margin: 3px 0 0;
+  font-size: 0.85rem;
+}
+
+.septaris-actor-items .actor-item-empty {
+  padding: 10px;
+  margin: 0;
+  font-size: 0.85rem;
+  font-style: italic;
+  opacity: 0.65;
+}

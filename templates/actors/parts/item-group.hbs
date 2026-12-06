@@ -1,0 +1,58 @@
+<details
+  class="actor-item-group"
+  data-item-group="{{id}}"
+  {{#unless closed}}open{{/unless}}
+>
+
+  <summary class="actor-item-group-header">
+
+    <span class="actor-item-group-title">
+      {{localize label}}
+    </span>
+
+    <span class="actor-item-group-count">
+      {{items.length}}
+    </span>
+
+  </summary>
+
+  <div class="actor-item-group-body">
+
+    <ul class="actor-item-list">
+
+      {{#each items as |item|}}
+
+        {{> "systems/septaris/templates/actors/parts/item-row.hbs"
+          item
+          canManageItems=../canManageItems
+        }}
+
+      {{/each}}
+
+    </ul>
+
+    <p
+      class="actor-item-empty"
+      data-item-empty
+      {{#if items.length}}hidden{{/if}}
+    >
+      {{localize "SEPTARIS.Inventory.EmptyGroup"}}
+    </p>
+
+    {{#if canManageItems}}
+
+      <button
+        class="actor-item-add"
+        type="button"
+        data-item-command="create"
+        data-group-id="{{id}}"
+      >
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        {{localize "SEPTARIS.Inventory.AddItem"}}
+      </button>
+
+    {{/if}}
+
+  </div>
+
+</details>

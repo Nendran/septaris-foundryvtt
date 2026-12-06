@@ -1,0 +1,513 @@
+import type { HandlebarsRenderOptions } from "@client/applications/api/_module.mjs";
+
+import type { CharacterData } from "../data/actor/character.js";
+import type { NPCData } from "../data/actor/npc.js";
+import type { SkillKey } from "../data/actor/shared-fields.js";
+import { SYSTEM_PATH } from "../foundry/constants.js";
+import {
+  getItemGroup,
+  type InventoryItemSource,
+  type ItemGroup,
+  isSupportedItemType,
+  prepareInventory,
+} from "../foundry/items/inventory.js";
+import { roll } from "../foundry/rolls/rolls.js";
+
+const { HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
+
+const { ActorSheetV2 } = foundry.applications.sheets;
+
+type SeptarisActor = foundry.documents.Actor & {
+  system: CharacterData | NPCData;
+};
+
+type SeptarisItem = InstanceType<typeof Item.implementation>;
+
+export const ACTOR_ITEM_TEMPLATES = [
+  `${SYSTEM_PATH}/templates/actors/parts/inventory.hbs`,
+  `${SYSTEM_PATH}/templates/actors/parts/abilities.hbs`,
+  `${SYSTEM_PATH}/templates/actors/parts/actions.hbs`,
+  `${SYSTEM_PATH}/templates/actors/parts/item-group.hbs`,
+  `${SYSTEM_PATH}/templates/actors/parts/item-row.hbs`,
+];
+
+abstract class SeptarisActorSheetV2 extends ActorSheetV2<SeptarisActor> {}
+
+const SeptarisActorSheetBase = HandlebarsApplicationMixin(SeptarisActorSheetV2);
+
+export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
+  static override DEFAULT_OPTIONS = {
+    classes: ["septaris", "sheet", "actor", "septaris-actor-items"],
+    tag: "form",
+    position: {
+      width: 1020,
+      height: 720,
+    },
+    form: {
+      submitOnChange: true,
+      closeOnSubmit: false,
+    },
+    window: {
+      resizable: true,
+    },
+  };
+
+  static TABS = {
+    primary: {
+      initial: "resume",
+      tabs: [
+        {
+          id: "resume",
+          label: "SEPTARIS.Inventory.Tab.Resume",
+        },
+        {
+          id: "actions",
+          label: "SEPTARIS.Inventory.Tab.Actions",
+        },
+        {
+          id: "abilities",
+          label: "SEPTARIS.Inventory.Tab.Abilities",
+        },
+        {
+          id: "inventory",
+          label: "SEPTARIS.Inventory.Tab.Inventory",
+        },
+      ],
+    },
+  };
+
+  private inventorySearch = "";
+
+  private closedItemGroups = new Set<string>();
+
+  // ------------------------------------------------
+  // Permissions et type d'acteur
+  // ------------------------------------------------
+
+  private get canManageItems(): boolean {
+    return this.isEditable && this.document.isOwner;
+  }
+
+  private get withFeatDie(): boolean {
+    return this.document.type === "character";
+  }
+
+  // ------------------------------------------------
+  // Préparation du contexte
+  // ------------------------------------------------
+
+  override async _prepareContext(
+    options: Parameters<SeptarisActorSheetV2["_prepareContext"]>[0],
+  ) {
+    const context = await super._prepareContext(options);
+
+    const items: InventoryItemSource[] = this.document.items.contents.flatMap(
+      (item) => {
+        if (!item.id) return [];
+
+        return [
+          {
+            id: item.id,
+            name: item.name,
+            img: item.img ?? "icons/svg/item-bag.svg",
+            type: item.type,
+            sort: item.sort,
+            system: item.toObject().system as Record<string, unknown>,
+          },
+        ];
+      },
+    );
+
+    const inventory = prepareInventory(items);
+
+    const prepareGroupState = (groups: ItemGroup[]) =>
+      groups.map((group) => ({
+        ...group,
+        closed: this.closedItemGroups.has(group.id),
+      }));
+
+    return {
+      ...context,
+
+      actor: this.document,
+      system: this.document.system,
+
+      canManageItems: this.canManageItems,
+      inventorySearch: this.inventorySearch,
+
+      inventory: {
+        ...inventory,
+
+        inventoryGroups: prepareGroupState(inventory.inventoryGroups),
+
+        abilityGroups: prepareGroupState(inventory.abilityGroups),
+
+        actionGroups: prepareGroupState(inventory.actionGroups),
+      },
+    };
+  }
+
+  // ------------------------------------------------
+  // Listeners
+  // ------------------------------------------------
+
+  override _attachPartListeners(
+    partId: string,
+    htmlElement: HTMLElement,
+    options: HandlebarsRenderOptions,
+  ): void {
+    super._attachPartListeners(partId, htmlElement, options);
+
+    if (partId !== "form") return;
+
+    this.attachSkillListeners(htmlElement);
+    this.attachRollListeners(htmlElement);
+    this.attachHealthListeners(htmlElement);
+    this.attachItemListeners(htmlElement);
+    this.attachInventorySearch(htmlElement);
+    this.attachGroupListeners(htmlElement);
+  }
+
+  // ------------------------------------------------
+  // Compétences
+  // ------------------------------------------------
+
+  private attachSkillListeners(htmlElement: HTMLElement): void {
+    htmlElement
+      .querySelectorAll<HTMLElement>("[data-action='update-skill']")
+      .forEach((element) => {
+        element.addEventListener("click", async (event) => {
+          event.preventDefault();
+
+          if (!this.isEditable) return;
+
+          const skillKey = element.dataset.skill as SkillKey | undefined;
+
+          if (!skillKey) return;
+
+          if (!Object.hasOwn(this.document.system.skills, skillKey)) {
+            return;
+          }
+
+          const newProficiency =
+            this.document.system.getNextSkillProficiency(skillKey);
+
+          await this.document.update({
+            [`system.skills.${skillKey}`]: newProficiency,
+          });
+        });
+      });
+  }
+
+  // ------------------------------------------------
+  // Résolutions et attaques
+  // ------------------------------------------------
+
+  private attachRollListeners(htmlElement: HTMLElement): void {
+    htmlElement
+      .querySelector<HTMLElement>("#roll")
+      ?.addEventListener("click", async (event) => {
+        event.preventDefault();
+
+        await roll(this.document.system, this.withFeatDie);
+      });
+
+    htmlElement
+      .querySelector<HTMLElement>("#attack")
+      ?.addEventListener("click", async (event) => {
+        event.preventDefault();
+
+        await roll(this.document.system, this.withFeatDie, "attack");
+      });
+  }
+
+  // ------------------------------------------------
+  // Points de vie
+  // ------------------------------------------------
+
+  private attachHealthListeners(htmlElement: HTMLElement): void {
+    htmlElement
+      .querySelectorAll<HTMLButtonElement>("[data-health-delta]")
+      .forEach((button) => {
+        button.addEventListener("click", async (event) => {
+          event.preventDefault();
+
+          if (!this.isEditable) return;
+
+          const delta = Number(button.dataset.healthDelta);
+
+          if (delta !== -1 && delta !== 1) return;
+
+          const { value, max } = this.document.system.health;
+
+          const newValue = Math.max(0, Math.min(max, value + delta));
+
+          if (newValue === value) return;
+
+          await this.document.update({
+            "system.health.value": newValue,
+          });
+        });
+      });
+  }
+
+  // ------------------------------------------------
+  // Gestion des Item
+  // ------------------------------------------------
+
+  private attachItemListeners(htmlElement: HTMLElement): void {
+    htmlElement.addEventListener("click", async (event) => {
+      if (!(event.target instanceof Element)) return;
+
+      const control = event.target.closest<HTMLElement>("[data-item-command]");
+
+      if (!control) return;
+
+      event.preventDefault();
+
+      try {
+        switch (control.dataset.itemCommand) {
+          case "create": {
+            const groupId = control.dataset.groupId;
+
+            if (groupId) {
+              await this.createActorItem(groupId);
+            }
+
+            break;
+          }
+
+          case "open":
+          case "delete": {
+            const row = control.closest<HTMLElement>("[data-item-id]");
+
+            const itemId = row?.dataset.itemId;
+
+            if (!itemId) return;
+
+            if (control.dataset.itemCommand === "open") {
+              await this.openActorItem(itemId);
+            } else {
+              await this.deleteActorItem(itemId);
+            }
+
+            break;
+          }
+        }
+      } catch (error) {
+        console.error("SEPTARIS | Erreur de gestion d'un Item", error);
+
+        ui.notifications.error("SEPTARIS.Inventory.OperationFailed", {
+          localize: true,
+        });
+      }
+    });
+  }
+
+  // ------------------------------------------------
+  // Création
+  // ------------------------------------------------
+
+  private async createActorItem(groupId: string): Promise<void> {
+    if (!this.canManageItems) return;
+
+    const group = getItemGroup(groupId);
+
+    if (!group) return;
+
+    const typeLabel = game.i18n.localize(`TYPES.Item.${group.type}`);
+
+    const name = game.i18n.format("SEPTARIS.Inventory.NewItem", {
+      type: typeLabel,
+    });
+
+    const created = await this.document.createEmbeddedDocuments("Item", [
+      {
+        name,
+        type: group.type,
+        system: {
+          ...group.initialSystem,
+        },
+      },
+    ]);
+
+    const itemId = created[0]?.id;
+
+    if (!itemId) return;
+
+    await this.openActorItem(itemId);
+  }
+
+  // ------------------------------------------------
+  // Consultation et modification
+  // ------------------------------------------------
+
+  private async openActorItem(itemId: string): Promise<void> {
+    const item = this.getActorItem(itemId);
+
+    if (!item) return;
+
+    await item.sheet?.render(true);
+  }
+
+  // ------------------------------------------------
+  // Suppression
+  // ------------------------------------------------
+
+  private async deleteActorItem(itemId: string): Promise<void> {
+    if (!this.canManageItems) return;
+
+    const item = this.getActorItem(itemId);
+
+    if (!item?.isOwner) return;
+
+    const confirmed = await DialogV2.confirm({
+      window: {
+        title: game.i18n.localize("SEPTARIS.Inventory.DeleteItem"),
+      },
+
+      content: game.i18n.localize("SEPTARIS.Inventory.DeleteConfirm"),
+
+      rejectClose: false,
+      modal: true,
+    });
+
+    if (confirmed !== true) return;
+
+    if (!this.canManageItems) return;
+
+    const currentItem = this.getActorItem(itemId);
+
+    if (!currentItem?.isOwner) return;
+
+    await this.document.deleteEmbeddedDocuments("Item", [itemId]);
+  }
+
+  // ------------------------------------------------
+  // Glisser-déposer natif
+  // ------------------------------------------------
+
+  protected override async _onDropItem(
+    ...args: Parameters<SeptarisActorSheetV2["_onDropItem"]>
+  ) {
+    const [, item] = args;
+
+    if (!this.canManageItems) return;
+
+    if (!isSupportedItemType(item.type)) return;
+
+    // Ne jamais dupliquer un Item déjà intégré
+    // à cet acteur, y compris un acteur synthétique.
+    if (item.parent?.uuid === this.document.uuid) {
+      return item;
+    }
+
+    return super._onDropItem(...args);
+  }
+
+  // ------------------------------------------------
+  // Recherche
+  // ------------------------------------------------
+
+  private normalizeSearch(value: string): string {
+    return value
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .trim();
+  }
+
+  private attachInventorySearch(htmlElement: HTMLElement): void {
+    const input = htmlElement.querySelector<HTMLInputElement>(
+      "[data-inventory-search]",
+    );
+
+    if (!input) return;
+
+    input.value = this.inventorySearch;
+
+    input.addEventListener("input", () => {
+      this.inventorySearch = input.value;
+
+      this.filterInventory(htmlElement);
+    });
+
+    // La recherche ne fait pas partie des données
+    // du document Actor.
+    input.addEventListener("change", (event) => {
+      event.stopPropagation();
+    });
+
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+      }
+    });
+
+    this.filterInventory(htmlElement);
+  }
+
+  private filterInventory(htmlElement: HTMLElement): void {
+    const panel = htmlElement.querySelector<HTMLElement>(
+      "[data-inventory-panel]",
+    );
+
+    if (!panel) return;
+
+    const search = this.normalizeSearch(this.inventorySearch);
+
+    panel
+      .querySelectorAll<HTMLElement>("[data-item-group]")
+      .forEach((group) => {
+        let visibleCount = 0;
+
+        group.querySelectorAll<HTMLElement>("[data-item-id]").forEach((row) => {
+          const name = this.normalizeSearch(row.dataset.itemName ?? "");
+
+          const visible = name.includes(search);
+
+          row.hidden = !visible;
+
+          if (visible) visibleCount++;
+        });
+
+        const empty = group.querySelector<HTMLElement>("[data-item-empty]");
+
+        if (empty) {
+          empty.hidden = visibleCount > 0;
+        }
+      });
+  }
+
+  // ------------------------------------------------
+  // Sections repliables
+  // ------------------------------------------------
+
+  private attachGroupListeners(htmlElement: HTMLElement): void {
+    htmlElement
+      .querySelectorAll<HTMLDetailsElement>("details[data-item-group]")
+      .forEach((group) => {
+        group.addEventListener("toggle", () => {
+          const id = group.dataset.itemGroup;
+
+          if (!id) return;
+
+          if (group.open) {
+            this.closedItemGroups.delete(id);
+          } else {
+            this.closedItemGroups.add(id);
+          }
+        });
+      });
+  }
+
+  private getActorItem(itemId: string): SeptarisItem | undefined {
+    const item = this.document.items.get(itemId);
+
+    if (!(item instanceof Item.implementation)) {
+      return undefined;
+    }
+
+    return item;
+  }
+}

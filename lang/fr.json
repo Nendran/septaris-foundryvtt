@@ -130,5 +130,42 @@
   "TYPES.Item.equipment": "Équipement",
   "TYPES.Item.consumable": "Consommable",
   "TYPES.Item.ability": "Aptitude",
-  "TYPES.Item.action": "Action"
+  "TYPES.Item.action": "Action",
+
+  "SEPTARIS.Inventory.Tab.Resume": "Résumé",
+  "SEPTARIS.Inventory.Tab.Actions": "Actions",
+  "SEPTARIS.Inventory.Tab.Abilities": "Aptitudes",
+  "SEPTARIS.Inventory.Tab.Inventory": "Inventaire",
+  "SEPTARIS.Inventory.Tab.Notes": "Notes",
+
+  "SEPTARIS.Inventory.Weapons": "Armes",
+  "SEPTARIS.Inventory.Armors": "Protections",
+  "SEPTARIS.Inventory.Equipment": "Équipements",
+  "SEPTARIS.Inventory.Consumables": "Consommables",
+
+  "SEPTARIS.Inventory.PassiveAbilities": "Aptitudes passives",
+  "SEPTARIS.Inventory.ActiveAbilities": "Aptitudes actives",
+
+  "SEPTARIS.Inventory.ActionGroup.major": "Actions majeures",
+  "SEPTARIS.Inventory.ActionGroup.minor": "Actions mineures",
+  "SEPTARIS.Inventory.ActionGroup.movement": "Déplacements",
+  "SEPTARIS.Inventory.ActionGroup.reaction": "Réactions",
+  "SEPTARIS.Inventory.ActionGroup.none": "Sans action",
+
+  "SEPTARIS.Inventory.NaturalWeapons": "Armes naturelles",
+
+  "SEPTARIS.Inventory.Search": "Rechercher un objet…",
+  "SEPTARIS.Inventory.ItemCount": "Objets distincts",
+  "SEPTARIS.Inventory.TotalWeight": "Poids total",
+  "SEPTARIS.Inventory.NotEquipped": "Non équipé",
+  "SEPTARIS.Inventory.EmptyGroup": "Aucun élément à afficher.",
+
+  "SEPTARIS.Inventory.AddItem": "Ajouter",
+  "SEPTARIS.Inventory.NewItem": "Nouveau : {type}",
+  "SEPTARIS.Inventory.OpenItem": "Ouvrir la fiche",
+  "SEPTARIS.Inventory.DeleteItem": "Supprimer l'objet",
+  "SEPTARIS.Inventory.DeleteConfirm": "Confirmer la suppression de cet élément de l'acteur ? Cette opération est définitive.",
+  "SEPTARIS.Inventory.OperationFailed": "Impossible d'effectuer cette opération.",
+
+  "SEPTARIS.Inventory.NotesPlaceholder": "Les notes ne sont pas encore disponibles."
 }

@@ -1,0 +1,12 @@
+<section class="actor-items-panel">
+
+  {{#each inventory.abilityGroups as |group|}}
+
+    {{> "systems/septaris/templates/actors/parts/item-group.hbs"
+      group
+      canManageItems=../canManageItems
+    }}
+
+  {{/each}}
+
+</section>

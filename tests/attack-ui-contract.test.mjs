@@ -18,13 +18,29 @@ describe("Étape 2.1 — contrat des interfaces d'attaque", () => {
   });
 
   it("les gestionnaires PJ et PNJ transmettent le bon mode de Prouesse", () => {
+    const actorSheet = source("src/sheets/actor-sheet.ts");
+
+    // Les deux fiches héritent du gestionnaire commun.
     assert.match(
       source("src/sheets/character-sheet.ts"),
-      /roll\(this\.document\.system,\s*true,\s*["']attack["']\)/,
+      /class SeptarisCharacterSheet extends SeptarisActorSheet/,
     );
+
     assert.match(
       source("src/sheets/npc-sheet.ts"),
-      /roll\(this\.document\.system,\s*false,\s*["']attack["']\)/,
+      /class SeptarisNPCSheet extends SeptarisActorSheet/,
+    );
+
+    // Le dé de Prouesse est réservé aux PJ.
+    assert.match(
+      actorSheet,
+      /get\s+withFeatDie\(\)\s*:\s*boolean\s*\{\s*return\s+this\.document\.type\s*===\s*["']character["']\s*;/,
+    );
+
+    // Le gestionnaire d'attaque utilise ce mode.
+    assert.match(
+      actorSheet,
+      /roll\(\s*this\.document\.system,\s*this\.withFeatDie,\s*["']attack["']\s*,?\s*\)/,
     );
   });
 

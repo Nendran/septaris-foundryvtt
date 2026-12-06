@@ -1,0 +1,110 @@
+<li
+  class="actor-item-row"
+  data-item-id="{{id}}"
+  data-item-name="{{name}}"
+>
+
+  <img
+    class="actor-item-image"
+    src="{{img}}"
+    alt=""
+    width="40"
+    height="40"
+  />
+
+  <div class="actor-item-info">
+
+    <a
+      href="#"
+      class="actor-item-name"
+      data-item-command="open"
+    >
+      {{name}}
+    </a>
+
+    {{#if details.length}}
+      <div class="actor-item-details">
+
+        {{#each details}}
+          <span>
+            {{localize label}} :
+
+            {{#if localized}}
+              {{localize value}}
+            {{else}}
+              {{value}}
+            {{/if}}
+          </span>
+        {{/each}}
+
+      </div>
+    {{/if}}
+
+  </div>
+
+  {{#if physical}}
+
+    <span
+      class="actor-item-quantity"
+      title="{{localize "SEPTARIS.Item.Field.Quantity"}}"
+    >
+      ×{{quantity}}
+    </span>
+
+    <span
+      class="actor-item-weight"
+      title="{{localize "SEPTARIS.Inventory.TotalWeight"}}"
+    >
+      {{numberFormat totalWeight decimals=2}} kg
+    </span>
+
+  {{/if}}
+
+  {{#if equipable}}
+
+    <span
+      class="actor-item-equipped {{#if equipped}}is-equipped{{/if}}"
+      title="{{#if equipped}}{{localize "SEPTARIS.Item.Field.Equipped"}}{{else}}{{localize "SEPTARIS.Inventory.NotEquipped"}}{{/if}}"
+    >
+
+      {{#if equipped}}
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+        <span>{{localize "SEPTARIS.Item.Field.Equipped"}}</span>
+      {{else}}
+        <i class="fa-solid fa-shield" aria-hidden="true"></i>
+        <span>{{localize "SEPTARIS.Inventory.NotEquipped"}}</span>
+      {{/if}}
+
+    </span>
+
+  {{/if}}
+
+  <div class="actor-item-controls">
+
+    <a
+      href="#"
+      data-item-command="open"
+      title="{{localize "SEPTARIS.Inventory.OpenItem"}}"
+      aria-label="{{localize "SEPTARIS.Inventory.OpenItem"}}"
+    >
+      {{#if canManageItems}}
+        <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+      {{else}}
+        <i class="fa-solid fa-eye" aria-hidden="true"></i>
+      {{/if}}
+    </a>
+
+    {{#if canManageItems}}
+      <button
+        type="button"
+        data-item-command="delete"
+        title="{{localize "SEPTARIS.Inventory.DeleteItem"}}"
+        aria-label="{{localize "SEPTARIS.Inventory.DeleteItem"}}"
+      >
+        <i class="fa-solid fa-trash" aria-hidden="true"></i>
+      </button>
+    {{/if}}
+
+  </div>
+
+</li>

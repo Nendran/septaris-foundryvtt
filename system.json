@@ -25,7 +25,8 @@
     "styles/chat.css",
     "styles/conflit-setup-dialog.css",
     "styles/combat-tracker.css",
-    "styles/item-sheet.css"
+    "styles/item-sheet.css",
+    "styles/actor-items.css"
   ],
   "languages": [
     {
