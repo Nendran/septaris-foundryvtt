@@ -20,6 +20,7 @@ import { registerDamageRequests } from "./foundry/network/damage-requests.js";
 import { SeptarisCharacterSheet } from "./sheets/character-sheet.js";
 import { SeptarisCombatTracker } from "./sheets/combat-tracker.js";
 import { SeptarisConflitSetupDialog } from "./sheets/dialogs/conflit-setup-dialog.js";
+import { SeptarisItemSheet } from "./sheets/item-sheet.js";
 import { SeptarisNPCSheet } from "./sheets/npc-sheet.js";
 
 Hooks.once("init", () => {
@@ -57,6 +58,16 @@ Hooks.once("init", () => {
     SeptarisNPCSheet,
     {
       types: ["npc"],
+      makeDefault: true,
+    },
+  );
+
+  DocumentSheetConfig.registerSheet(
+    foundry.documents.Item,
+    SYSTEM_ID,
+    SeptarisItemSheet,
+    {
+      types: Object.values(ItemTypes),
       makeDefault: true,
     },
   );

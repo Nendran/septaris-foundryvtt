@@ -1,0 +1,36 @@
+<header class="item-sheet-header">
+
+  <img
+    class="item-profile-img"
+    src="{{item.img}}"
+    alt="{{item.name}}"
+    width="80"
+    height="80"
+
+    {{#if editable}}
+      data-action="editImage"
+      data-edit="img"
+      title="{{localize "SEPTARIS.Item.EditImage"}}"
+    {{/if}}
+  />
+
+  <div class="item-header-info">
+
+    <span class="item-type-label">
+      {{localize typeLabel}}
+    </span>
+
+    <input
+      class="item-name"
+      type="text"
+      name="name"
+      value="{{item.name}}"
+      placeholder="{{localize "SEPTARIS.Item.Name"}}"
+      aria-label="{{localize "SEPTARIS.Item.Name"}}"
+      required
+      {{#unless editable}}disabled{{/unless}}
+    />
+
+  </div>
+
+</header>

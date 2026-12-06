@@ -77,5 +77,57 @@
   "SEPTARIS.Roll.InvalidTargets": "Les cibles sélectionnées sont invalides",
   "TYPES.Actor.character": "Personnage",
   "TYPES.Actor.npc": "PNJ",
-  "COMBAT.RollInitiative": "Initiative"
+  "COMBAT.RollInitiative": "Initiative",
+  "SEPTARIS.Item.Name": "Nom",
+  "SEPTARIS.Item.EditImage": "Modifier l'image",
+  "SEPTARIS.Item.Properties": "Propriétés",
+  "SEPTARIS.Item.Unspecified": "Non renseigné",
+
+  "SEPTARIS.Item.Field.Description": "Description",
+  "SEPTARIS.Item.Field.Quantity": "Quantité",
+  "SEPTARIS.Item.Field.Weight": "Poids unitaire (kg)",
+  "SEPTARIS.Item.Field.Equipped": "Équipé",
+  "SEPTARIS.Item.Field.Damage": "Dégâts",
+  "SEPTARIS.Item.Field.WeaponType": "Type d'arme",
+  "SEPTARIS.Item.Field.AttackType": "Type d'attaque",
+  "SEPTARIS.Item.Field.Range": "Portée (m)",
+  "SEPTARIS.Item.Field.Handedness": "Mains nécessaires",
+  "SEPTARIS.Item.Field.Properties": "Propriétés particulières",
+  "SEPTARIS.Item.Field.DefenseBonus": "Bonus de défense",
+  "SEPTARIS.Item.Field.ArmorType": "Type de protection",
+  "SEPTARIS.Item.Field.Effect": "Effet",
+  "SEPTARIS.Item.Field.ActionType": "Type d'action",
+  "SEPTARIS.Item.Field.Requirements": "Prérequis",
+  "SEPTARIS.Item.Field.Cost": "Coût d'acquisition (PE)",
+  "SEPTARIS.Item.Field.Activation": "Activation",
+  "SEPTARIS.Item.Field.Condition": "Conditions",
+  "SEPTARIS.Item.Field.Resolution": "Mode de résolution",
+
+  "SEPTARIS.Item.WeaponType.manufactured": "Manufacturée",
+  "SEPTARIS.Item.WeaponType.natural": "Naturelle",
+
+  "SEPTARIS.Item.AttackType.melee": "Mêlée",
+  "SEPTARIS.Item.AttackType.ranged": "À distance",
+  "SEPTARIS.Item.AttackType.both": "Mêlée et distance",
+
+  "SEPTARIS.Item.Handedness.0": "Aucune main",
+  "SEPTARIS.Item.Handedness.1": "Une main",
+  "SEPTARIS.Item.Handedness.2": "Deux mains",
+
+  "SEPTARIS.Item.ArmorType.armor": "Armure",
+  "SEPTARIS.Item.ArmorType.shield": "Bouclier",
+  "SEPTARIS.Item.ArmorType.other": "Autre",
+
+  "SEPTARIS.Item.Activation.passive": "Passive",
+  "SEPTARIS.Item.Activation.active": "Active",
+
+  "SEPTARIS.Item.ActionType.none": "Aucune",
+  "SEPTARIS.Item.ActionType.major": "Action majeure",
+  "SEPTARIS.Item.ActionType.minor": "Action mineure",
+  "SEPTARIS.Item.ActionType.movement": "Déplacement",
+  "SEPTARIS.Item.ActionType.reaction": "Réaction",
+
+  "SEPTARIS.Item.Resolution.none": "Aucune",
+  "SEPTARIS.Item.Resolution.test": "Test",
+  "SEPTARIS.Item.Resolution.attack": "Attaque"
 }

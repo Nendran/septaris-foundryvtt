@@ -1,0 +1,202 @@
+/* =========================================
+   Septaris — Item Sheets
+   ========================================= */
+
+.septaris-item {
+  --septaris-item-spacing: 12px;
+  --septaris-item-radius: 5px;
+  --septaris-item-border: var(
+    --color-border-light-2,
+    rgba(128, 128, 128, 0.35)
+  );
+}
+
+.septaris-item .window-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* =========================================
+   Layout
+   ========================================= */
+
+.septaris-item .item-sheet-layout {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--septaris-item-spacing);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.septaris-item .item-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
+}
+
+.septaris-item .item-sheet-fields {
+  display: block;
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.septaris-item .item-type-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--septaris-item-spacing);
+  min-width: 0;
+}
+
+/* =========================================
+   Header
+   ========================================= */
+
+.septaris-item .item-sheet-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: var(--septaris-item-spacing);
+  border-bottom: 1px solid var(--septaris-item-border);
+}
+
+.septaris-item .item-profile-img {
+  flex: 0 0 80px;
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border: 1px solid var(--septaris-item-border);
+  border-radius: var(--septaris-item-radius);
+}
+
+.septaris-item .item-profile-img[data-action="editImage"] {
+  cursor: pointer;
+}
+
+.septaris-item .item-header-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.septaris-item .item-type-label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  opacity: 0.75;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.septaris-item .item-name {
+  width: 100%;
+  height: 38px;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+/* =========================================
+   Sections
+   ========================================= */
+
+.septaris-item .item-section-title {
+  margin: 0;
+  padding: 0 0 6px;
+  font-size: 1rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--septaris-item-border);
+}
+
+/* =========================================
+   Properties
+   ========================================= */
+
+.septaris-item .item-properties-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 12px;
+}
+
+.septaris-item .item-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.septaris-item .item-field > span {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.septaris-item .item-field input:not([type="checkbox"]),
+.septaris-item .item-field select {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+}
+
+.septaris-item .item-checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.septaris-item .item-checkbox input {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+/* =========================================
+   Rich text editors
+   ========================================= */
+
+.septaris-item .item-rich-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.septaris-item .item-rich-text prose-mirror {
+  display: block;
+  min-height: 100px;
+  border: 1px solid var(--septaris-item-border);
+  border-radius: var(--septaris-item-radius);
+}
+
+.septaris-item .item-rich-text-content {
+  min-height: 70px;
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+
+.septaris-item .item-rich-text-content p:first-child {
+  margin-top: 0;
+}
+
+.septaris-item .item-rich-text-content p:last-child {
+  margin-bottom: 0;
+}
+
+.septaris-item .item-rich-text-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* =========================================
+   Read-only
+   ========================================= */
+
+.septaris-item input:disabled,
+.septaris-item select:disabled {
+  cursor: default;
+}

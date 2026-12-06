@@ -1,0 +1,76 @@
+<section class="item-type-body ability">
+
+  <h3 class="item-section-title">
+    {{localize "SEPTARIS.Item.Properties"}}
+  </h3>
+
+  <div class="item-properties-grid">
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Cost"}}</span>
+
+      <input
+        type="number"
+        name="system.cost"
+        value="{{system.cost}}"
+        min="0"
+        step="1"
+        placeholder="{{localize "SEPTARIS.Item.Unspecified"}}"
+      />
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Activation"}}</span>
+
+      <select name="system.activation">
+        {{selectOptions
+          choices.activation
+          selected=system.activation
+          localize=true
+        }}
+      </select>
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.ActionType"}}</span>
+
+      <select name="system.actionType">
+        {{selectOptions
+          choices.actionType
+          selected=system.actionType
+          localize=true
+        }}
+      </select>
+    </label>
+
+  </div>
+
+  {{> "systems/septaris/templates/items/item-rich-text.hbs"
+    label="SEPTARIS.Item.Field.Description"
+    fieldName="system.description"
+    value=system.description
+    enriched=enriched.description
+  }}
+
+  {{> "systems/septaris/templates/items/item-rich-text.hbs"
+    label="SEPTARIS.Item.Field.Requirements"
+    fieldName="system.requirements"
+    value=system.requirements
+    enriched=enriched.requirements
+  }}
+
+  {{> "systems/septaris/templates/items/item-rich-text.hbs"
+    label="SEPTARIS.Item.Field.Condition"
+    fieldName="system.condition"
+    value=system.condition
+    enriched=enriched.condition
+  }}
+
+  {{> "systems/septaris/templates/items/item-rich-text.hbs"
+    label="SEPTARIS.Item.Field.Effect"
+    fieldName="system.effect"
+    value=system.effect
+    enriched=enriched.effect
+  }}
+
+</section>

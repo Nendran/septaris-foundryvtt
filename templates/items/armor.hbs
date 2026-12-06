@@ -1,0 +1,73 @@
+<section class="item-type-body armor">
+
+  <h3 class="item-section-title">
+    {{localize "SEPTARIS.Item.Properties"}}
+  </h3>
+
+  <div class="item-properties-grid">
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.ArmorType"}}</span>
+
+      <select name="system.armorType">
+        {{selectOptions
+          choices.armorType
+          selected=system.armorType
+          localize=true
+        }}
+      </select>
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.DefenseBonus"}}</span>
+
+      <input
+        type="number"
+        name="system.defenseBonus"
+        value="{{system.defenseBonus}}"
+        min="0"
+        step="1"
+        required
+      />
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Weight"}}</span>
+
+      <input
+        type="number"
+        name="system.weight"
+        value="{{system.weight}}"
+        min="0"
+        step="any"
+        required
+      />
+    </label>
+
+    <label class="item-field item-checkbox">
+      <input
+        type="checkbox"
+        name="system.equipped"
+        {{checked system.equipped}}
+      />
+
+      <span>{{localize "SEPTARIS.Item.Field.Equipped"}}</span>
+    </label>
+
+  </div>
+
+  {{> "systems/septaris/templates/items/item-rich-text.hbs"
+    label="SEPTARIS.Item.Field.Description"
+    fieldName="system.description"
+    value=system.description
+    enriched=enriched.description
+  }}
+
+  {{> "systems/septaris/templates/items/item-rich-text.hbs"
+    label="SEPTARIS.Item.Field.Properties"
+    fieldName="system.properties"
+    value=system.properties
+    enriched=enriched.properties
+  }}
+
+</section>

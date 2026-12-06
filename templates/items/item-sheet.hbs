@@ -1,0 +1,18 @@
+<section class="item-sheet-layout">
+
+  {{> "systems/septaris/templates/items/item-header.hbs"}}
+
+  <section class="item-sheet-body">
+
+    <fieldset
+      class="item-sheet-fields"
+      {{#unless editable}}disabled{{/unless}}
+    >
+
+      {{> (lookup . "bodyTemplate")}}
+
+    </fieldset>
+
+  </section>
+
+</section>

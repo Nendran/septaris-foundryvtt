@@ -1,0 +1,110 @@
+<section class="item-type-body weapon">
+
+  <h3 class="item-section-title">
+    {{localize "SEPTARIS.Item.Properties"}}
+  </h3>
+
+  <div class="item-properties-grid">
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.WeaponType"}}</span>
+
+      <select name="system.weaponType">
+        {{selectOptions
+          choices.weaponType
+          selected=system.weaponType
+          localize=true
+        }}
+      </select>
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.AttackType"}}</span>
+
+      <select name="system.attackType">
+        {{selectOptions
+          choices.attackType
+          selected=system.attackType
+          localize=true
+        }}
+      </select>
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Damage"}}</span>
+
+      <input
+        type="number"
+        name="system.damage"
+        value="{{system.damage}}"
+        min="0"
+        step="1"
+        required
+      />
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Range"}}</span>
+
+      <input
+        type="number"
+        name="system.range"
+        value="{{system.range}}"
+        min="0"
+        step="any"
+        placeholder="{{localize "SEPTARIS.Item.Unspecified"}}"
+      />
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Handedness"}}</span>
+
+      <select name="system.handedness" data-dtype="Number">
+        {{selectOptions
+          choices.handedness
+          selected=selectedHandedness
+          localize=true
+        }}
+      </select>
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Weight"}}</span>
+
+      <input
+        type="number"
+        name="system.weight"
+        value="{{system.weight}}"
+        min="0"
+        step="any"
+        required
+      />
+    </label>
+
+    <label class="item-field item-checkbox">
+      <input
+        type="checkbox"
+        name="system.equipped"
+        {{checked system.equipped}}
+      />
+
+      <span>{{localize "SEPTARIS.Item.Field.Equipped"}}</span>
+    </label>
+
+  </div>
+
+  {{> "systems/septaris/templates/items/item-rich-text.hbs"
+    label="SEPTARIS.Item.Field.Description"
+    fieldName="system.description"
+    value=system.description
+    enriched=enriched.description
+  }}
+
+  {{> "systems/septaris/templates/items/item-rich-text.hbs"
+    label="SEPTARIS.Item.Field.Properties"
+    fieldName="system.properties"
+    value=system.properties
+    enriched=enriched.properties
+  }}
+
+</section>

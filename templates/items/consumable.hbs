@@ -1,0 +1,63 @@
+<section class="item-type-body consumable">
+
+  <h3 class="item-section-title">
+    {{localize "SEPTARIS.Item.Properties"}}
+  </h3>
+
+  <div class="item-properties-grid">
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Quantity"}}</span>
+
+      <input
+        type="number"
+        name="system.quantity"
+        value="{{system.quantity}}"
+        min="0"
+        step="1"
+        required
+      />
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Weight"}}</span>
+
+      <input
+        type="number"
+        name="system.weight"
+        value="{{system.weight}}"
+        min="0"
+        step="any"
+        required
+      />
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.ActionType"}}</span>
+
+      <select name="system.actionType">
+        {{selectOptions
+          choices.actionType
+          selected=system.actionType
+          localize=true
+        }}
+      </select>
+    </label>
+
+  </div>
+
+  {{> "systems/septaris/templates/items/item-rich-text.hbs"
+    label="SEPTARIS.Item.Field.Description"
+    fieldName="system.description"
+    value=system.description
+    enriched=enriched.description
+  }}
+
+  {{> "systems/septaris/templates/items/item-rich-text.hbs"
+    label="SEPTARIS.Item.Field.Effect"
+    fieldName="system.effect"
+    value=system.effect
+    enriched=enriched.effect
+  }}
+
+</section>

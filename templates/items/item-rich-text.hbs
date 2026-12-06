@@ -1,0 +1,26 @@
+<section class="item-rich-text">
+
+  <h3 class="item-section-title">
+    {{localize label}}
+  </h3>
+
+  {{#if editable}}
+
+    <prose-mirror
+      name="{{fieldName}}"
+      value="{{value}}"
+      data-document-uuid="{{item.uuid}}"
+      toggled="true"
+    >
+      {{{enriched}}}
+    </prose-mirror>
+
+  {{else}}
+
+    <div class="item-rich-text-content">
+      {{{enriched}}}
+    </div>
+
+  {{/if}}
+
+</section>
