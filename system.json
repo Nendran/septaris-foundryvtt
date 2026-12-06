@@ -51,7 +51,32 @@
         "htmlFields": ["background.biography"]
       }
     },
-    "Item": {}
+    "Item": {
+      "weapon": {
+        "label": "SEPTARIS.Sheet.Weapon",
+        "htmlFields": ["description"]
+      },
+      "armor": {
+        "label": "SEPTARIS.Sheet.Armor",
+        "htmlFields": ["description"]
+      },
+      "equipment": {
+        "label": "SEPTARIS.Sheet.Equipment",
+        "htmlFields": ["description"]
+      },
+      "consumable": {
+        "label": "SEPTARIS.Sheet.Consumable",
+        "htmlFields": ["description"]
+      },
+      "ability": {
+        "label": "SEPTARIS.Sheet.Ability",
+        "htmlFields": ["description"]
+      },
+      "action": {
+        "label": "SEPTARIS.Sheet.Action",
+        "htmlFields": ["description"]
+      }
+    }
   },
   "packs": []
 }
