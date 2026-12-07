@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { installAttackRollFixtures } from "./helpers/attack-roll-fixtures.mjs";
+import {
+  createMockWeapon,
+  installAttackRollFixtures,
+} from "./helpers/attack-roll-fixtures.mjs";
 
 // Doubles Foundry minimaux, sur le modèle de attack-rolls-foundry.test.mjs.
 // Chaque fichier node:test est isolé dans son propre processus.
@@ -493,4 +496,680 @@ describe("Jets d'attaque — Défense équipée", () => {
     // Le résultat annoncé du jet est conservé.
     assert.equal(card().damage, 9);
   });
+});
+
+function addAttackWeapon(
+  actor,
+  {
+    id = "second-weapon",
+    damage = 4,
+    weaponType = "manufactured",
+    equipped = true,
+  } = {},
+) {
+  const weapon = createMockWeapon(actor, damage);
+
+  weapon.id = id;
+  weapon.uuid = `${actor.uuid}.Item.${id}`;
+
+  weapon.system.weaponType = weaponType;
+  weapon.system.equipped = equipped;
+
+  actor.items.contents.push(weapon);
+
+  return weapon;
+}
+
+async function withDialogMutation(mutate, operation) {
+  const original = SeptarisRollDialog.prototype.waitForResult;
+
+  SeptarisRollDialog.prototype.waitForResult = async function () {
+    const result = await original.call(this);
+
+    mutate(this.rollConfig, result);
+
+    return result;
+  };
+
+  try {
+    return await operation();
+  } finally {
+    SeptarisRollDialog.prototype.waitForResult = original;
+  }
+}
+
+describe("Attaques — Sélection des armes", () => {
+  it("utilise précisément l'arme sélectionnée", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    const weapon = addAttackWeapon(attacker.actor, { damage: 5 });
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+
+      response: options({
+        weaponSelection: weapon.uuid,
+      }),
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.equal(card().weaponDamage, 5);
+    assert.equal(card().damage, 9);
+
+    assert.equal(messages[0].flags.septaris.attack.weaponUuid, weapon.uuid);
+  });
+
+  it("impose une sélection explicite avec plusieurs armes", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    addAttackWeapon(attacker.actor);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.deepEqual(messages, []);
+    assert.deepEqual(evaluated, []);
+
+    assert.ok(notifications.includes("SEPTARIS.Attack.SelectWeapon"));
+  });
+
+  it("permet les mains nues même avec une arme équipée", async () => {
+    const attacker = createCharacter("Guerrier", 4);
+    const defender = createNPC("Cible", 12);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+
+      response: options({
+        weaponSelection: "unarmed",
+      }),
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.equal(card().weaponDamage, 0);
+    assert.equal(card().damage, 4);
+
+    const metadata = messages[0].flags.septaris.attack;
+
+    assert.equal(metadata.weaponUuid, null);
+    assert.equal(metadata.weaponType, null);
+    assert.equal(metadata.weaponDamage, 0);
+  });
+
+  it("utilise une arme naturelle", async () => {
+    const attacker = createCharacter("Créature");
+    const defender = createNPC("Cible", 12);
+
+    const claws = addAttackWeapon(attacker.actor, {
+      damage: 3,
+      weaponType: "natural",
+      equipped: false,
+    });
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.equal(card().damage, 7);
+
+    const metadata = messages[0].flags.septaris.attack;
+
+    assert.equal(metadata.weaponUuid, claws.uuid);
+    assert.equal(metadata.weaponType, "natural");
+  });
+
+  it("refuse une arme non équipée", async () => {
+    const attacker = createCharacter("Guerrier");
+    const defender = createNPC("Cible", 12);
+
+    const weapon = addAttackWeapon(attacker.actor, {
+      equipped: false,
+    });
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+
+      response: options({
+        weaponSelection: weapon.uuid,
+      }),
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.deepEqual(messages, []);
+    assert.deepEqual(evaluated, []);
+
+    assert.ok(notifications.includes("SEPTARIS.Attack.WeaponUnavailable"));
+  });
+
+  it("refuse une arme appartenant à un autre acteur", async () => {
+    const attacker = createCharacter("Guerrier");
+    const other = createCharacter("Autre", 5);
+    const defender = createNPC("Cible", 12);
+
+    const weapon = other.actor.items.contents[0];
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+
+      response: options({
+        weaponSelection: weapon.uuid,
+      }),
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.deepEqual(messages, []);
+    assert.deepEqual(evaluated, []);
+
+    assert.ok(notifications.includes("SEPTARIS.Attack.WeaponUnavailable"));
+  });
+});
+
+describe("Attaques — Arme verrouillée", () => {
+  it("présélectionne et verrouille l'arme demandée", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    const weapon = addAttackWeapon(attacker.actor, { damage: 5 });
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+    });
+
+    await withDialogMutation(
+      (config) => {
+        assert.equal(config.attack.weaponLocked, true);
+
+        assert.equal(config.attack.selectedWeapon, weapon.uuid);
+      },
+
+      () =>
+        roll(attacker.system, true, "attack", {
+          weaponUuid: weapon.uuid,
+        }),
+    );
+
+    assert.equal(card().damage, 9);
+  });
+
+  it("verrouille une attaque à mains nues", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+    });
+
+    await roll(attacker.system, true, "attack", { weaponUuid: null });
+
+    assert.equal(card().weaponDamage, 0);
+    assert.equal(card().damage, 4);
+  });
+
+  it("refuse le remplacement d'une arme verrouillée", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    const weapon = addAttackWeapon(attacker.actor);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+
+      response: options({
+        weaponSelection: "unarmed",
+      }),
+    });
+
+    await roll(attacker.system, true, "attack", {
+      weaponUuid: weapon.uuid,
+    });
+
+    assert.deepEqual(messages, []);
+    assert.deepEqual(evaluated, []);
+
+    assert.ok(notifications.includes("SEPTARIS.Attack.WeaponUnavailable"));
+  });
+
+  it("refuse immédiatement une arme verrouillée inconnue", async () => {
+    const attacker = createCharacter("Guerrier");
+    const defender = createNPC("Cible", 12);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+    });
+
+    await roll(attacker.system, true, "attack", {
+      weaponUuid: "Actor.unknown.Item.weapon",
+    });
+
+    assert.deepEqual(messages, []);
+    assert.deepEqual(evaluated, []);
+
+    assert.ok(notifications.includes("SEPTARIS.Attack.WeaponUnavailable"));
+  });
+});
+
+describe("Attaques — Modificateurs de dégâts", () => {
+  for (const [damageBonus, expected] of [
+    [3, 10],
+    [0, 7],
+    [-2, 5],
+    [-10, 0],
+  ]) {
+    it(`applique un modificateur de ${damageBonus}`, async () => {
+      const attacker = createCharacter("Guerrier", 3);
+      const defender = createNPC("Cible", 12);
+
+      prepare({
+        targets: [defender.actor],
+        totals: [16, 2],
+
+        response: options({
+          damageBonus,
+        }),
+      });
+
+      await roll(attacker.system, true, "attack");
+
+      assert.equal(card().damageBonus, damageBonus);
+      assert.equal(card().damage, expected);
+
+      const metadata = messages[0].flags.septaris.attack;
+
+      assert.equal(metadata.damageBonus, damageBonus);
+      assert.equal(metadata.expectedDamage, expected);
+
+      assert.equal(remoteRequests.length, expected > 0 ? 1 : 0);
+    });
+  }
+
+  it("ne double ni les dégâts fixes ni le bonus lors d'une Prouesse", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 10],
+
+      response: options({
+        damageBonus: 2,
+      }),
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    // (4 × 2) + 3 + 2 = 13.
+    assert.equal(card().finalMarginLabel, 8);
+    assert.equal(card().damage, 13);
+  });
+
+  it("conserve le bonus de dégâts lors d'une réussite limite", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [12, 2],
+
+      response: options({
+        damageBonus: 2,
+      }),
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.equal(card().finalMarginLabel, 0);
+    assert.equal(card().damage, 5);
+  });
+
+  it("ignore les dégâts fixes et le bonus sur un échec", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [10, 2],
+
+      response: options({
+        damageBonus: 10,
+      }),
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.equal(card().damage, 0);
+    assert.equal(card().attackSuccess, false);
+    assert.deepEqual(remoteRequests, []);
+  });
+
+  for (const damageBonus of [
+    0.5,
+    "3",
+    null,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.MAX_SAFE_INTEGER + 1,
+  ]) {
+    it(`refuse un bonus de dégâts invalide : ${damageBonus}`, async () => {
+      const attacker = createCharacter("Guerrier", 3);
+      const defender = createNPC("Cible", 12);
+
+      prepare({
+        targets: [defender.actor],
+        totals: [16, 2],
+
+        response: options({
+          damageBonus,
+        }),
+      });
+
+      await roll(attacker.system, true, "attack");
+
+      assert.deepEqual(evaluated, []);
+      assert.deepEqual(messages, []);
+
+      assert.ok(notifications.includes("SEPTARIS.Attack.InvalidDamageBonus"));
+    });
+  }
+});
+
+describe("Attaques — Revalidation après le dialogue", () => {
+  for (const [label, mutate] of [
+    [
+      "déséquipement",
+      (actor) => {
+        actor.items.contents[0].system.equipped = false;
+      },
+    ],
+    [
+      "suppression",
+      (actor) => {
+        actor.items.contents.length = 0;
+      },
+    ],
+  ]) {
+    it(`refuse une arme après ${label}`, async () => {
+      const attacker = createCharacter("Guerrier", 3);
+      const defender = createNPC("Cible", 12);
+
+      prepare({
+        targets: [defender.actor],
+        totals: [16, 2],
+      });
+
+      await withDialogMutation(
+        () => mutate(attacker.actor),
+
+        () => roll(attacker.system, true, "attack"),
+      );
+
+      assert.deepEqual(evaluated, []);
+      assert.deepEqual(messages, []);
+
+      assert.ok(notifications.includes("SEPTARIS.Attack.WeaponUnavailable"));
+    });
+  }
+
+  it("relit les dégâts fixes avant de lancer les dés", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+    });
+
+    await withDialogMutation(
+      () => {
+        attacker.actor.items.contents[0].system.damage = 5;
+      },
+
+      () => roll(attacker.system, true, "attack"),
+    );
+
+    assert.equal(card().weaponDamage, 5);
+    assert.equal(card().damage, 9);
+  });
+
+  it("relit la défense de la cible", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+    });
+
+    await withDialogMutation(
+      () => {
+        defender.system.baseDefense = 14;
+      },
+
+      () => roll(attacker.system, true, "attack"),
+    );
+
+    assert.equal(card().difficulty, 14);
+    assert.equal(card().damage, 5);
+
+    assert.equal(messages[0].flags.septaris.attack.targetDefense, 14);
+  });
+
+  it("refuse une perte de permission après ouverture du dialogue", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+    });
+
+    await withDialogMutation(
+      () => {
+        attacker.actor.isOwner = false;
+      },
+
+      () => roll(attacker.system, true, "attack"),
+    );
+
+    assert.deepEqual(evaluated, []);
+    assert.deepEqual(messages, []);
+
+    assert.ok(notifications.includes("SEPTARIS.Attack.Permission"));
+  });
+
+  it("refuse un remplacement de l'acteur du token", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+    const other = createNPC("Autre", 12);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+    });
+
+    await withDialogMutation(
+      () => {
+        const target = game.user.targets.values().next().value;
+
+        target.document.actor = other.actor;
+      },
+
+      () => roll(attacker.system, true, "attack"),
+    );
+
+    assert.deepEqual(evaluated, []);
+    assert.deepEqual(messages, []);
+
+    assert.ok(notifications.includes("SEPTARIS.Roll.InvalidTargets"));
+  });
+
+  it("refuse une défense devenue invalide", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+    });
+
+    await withDialogMutation(
+      () => {
+        defender.system.baseDefense = Number.NaN;
+      },
+
+      () => roll(attacker.system, true, "attack"),
+    );
+
+    assert.deepEqual(evaluated, []);
+    assert.deepEqual(messages, []);
+
+    assert.ok(notifications.includes("SEPTARIS.Roll.InvalidDefense"));
+  });
+});
+
+describe("Attaques — Métadonnées produites", () => {
+  it("enregistre toutes les données nécessaires au MJ", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    const weapon = attacker.actor.items.contents[0];
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 10],
+
+      response: options({
+        damageBonus: 2,
+      }),
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.deepEqual(messages[0].flags.septaris.attack, {
+      kind: "attack",
+
+      attackerUuid: attacker.actor.uuid,
+      targetTokenUuid: "Scene.test.Token.Cible",
+      targetActorUuid: defender.actor.uuid,
+
+      targetDefense: 12,
+
+      weaponUuid: weapon.uuid,
+      weaponDamage: 3,
+      weaponType: "manufactured",
+
+      damageBonus: 2,
+
+      featDie: 10,
+
+      expectedDamage: 13,
+    });
+
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0].rolls.length, 2);
+  });
+
+  it("refuse un dé de Prouesse invalide", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    attacker.system.featDice = 12;
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.deepEqual(evaluated, []);
+    assert.deepEqual(messages, []);
+
+    assert.ok(notifications.includes("SEPTARIS.Attack.InvalidFeatDie"));
+  });
+
+  it("refuse des dégâts hors de la plage des entiers sûrs", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+    const defender = createNPC("Cible", 12);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+
+      response: options({
+        damageBonus: Number.MAX_SAFE_INTEGER,
+      }),
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.deepEqual(messages, []);
+    assert.deepEqual(remoteRequests, []);
+
+    assert.ok(notifications.includes("SEPTARIS.Attack.InvalidDamage"));
+  });
+});
+
+describe("Attaques — Notifications des refus du MJ", () => {
+  for (const reason of [
+    "targetChanged",
+    "weaponUnavailable",
+    "weaponChanged",
+    "featChanged",
+    "damageMismatch",
+  ]) {
+    it(`affiche le motif ${reason}`, async () => {
+      const attacker = createCharacter("Guerrier", 3);
+      const defender = createNPC("Cible", 12);
+
+      prepare({
+        targets: [defender.actor],
+        totals: [16, 2],
+      });
+
+      const gm = game.users.activeGM;
+      const originalQuery = gm.query;
+
+      gm.query = async () => ({
+        applied: false,
+        alreadyApplied: false,
+        damage: 0,
+        remainingHealth: 10,
+        reason,
+      });
+
+      try {
+        await roll(attacker.system, true, "attack");
+      } finally {
+        gm.query = originalQuery;
+      }
+
+      assert.equal(messages.length, 1);
+      assert.equal(card().damage, 7);
+
+      assert.ok(notifications.includes(`SEPTARIS.Attack.Refused.${reason}`));
+
+      assert.equal(defender.system.health.value, 10);
+    });
+  }
 });

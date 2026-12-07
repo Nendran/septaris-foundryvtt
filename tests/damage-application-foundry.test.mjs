@@ -23,11 +23,19 @@ function scenario({
   feat = null,
   author = fixture.player,
   owned = true,
+  damageBonus = 0,
 } = {}) {
   const attacker = fixture.actor(attackerModel, { weaponDamage, owned });
   const defender = fixture.actor(defenderModel, { health, defense });
   const target = fixture.token(defender);
-  const message = fixture.message({ attacker, target, total, feat, author });
+  const message = fixture.message({
+    attacker,
+    target,
+    total,
+    feat,
+    author,
+    damageBonus,
+  });
   return {
     attacker,
     defender,
@@ -568,5 +576,397 @@ describe("Dégâts — Cohérence de la défense", () => {
     );
 
     assert.deepEqual(defender.updateCalls, []);
+  });
+});
+
+async function assertDamageRefused(context, reason) {
+  const { request, defender } = context;
+
+  const health = defender.system.health.value;
+
+  const result = await applyDamageFromAttack(request, fixture.player);
+
+  assert.deepEqual(result, {
+    applied: false,
+    alreadyApplied: false,
+    damage: 0,
+    remainingHealth: health,
+    reason,
+  });
+
+  assert.equal(defender.system.health.value, health);
+
+  assert.deepEqual(defender.updateCalls, []);
+
+  assert.equal(defender.getFlag("septaris", "appliedDamageAttacks"), undefined);
+}
+
+describe("Dégâts MJ — Cohérence de l'arme", () => {
+  it("refuse une arme supprimée", async () => {
+    const context = scenario();
+
+    context.attacker.items.contents.length = 0;
+
+    await assertDamageRefused(context, "weaponUnavailable");
+  });
+
+  it("refuse une arme manufacturée déséquipée", async () => {
+    const context = scenario();
+
+    context.attacker.items.contents[0].system.equipped = false;
+
+    await assertDamageRefused(context, "weaponUnavailable");
+  });
+
+  it("refuse une arme transférée", async () => {
+    const context = scenario();
+
+    const weapon = context.attacker.items.contents[0];
+
+    weapon.parent = fixture.actor(CharacterData);
+
+    await assertDamageRefused(context, "weaponUnavailable");
+  });
+
+  it("refuse les références d'armes inconnues", async () => {
+    const context = scenario();
+
+    context.message.metadata.weaponUuid = "Actor.unknown.Item.weapon";
+
+    await assertDamageRefused(context, "weaponUnavailable");
+  });
+
+  it("refuse une arme appartenant à un autre acteur", async () => {
+    const context = scenario();
+
+    const other = fixture.actor(CharacterData);
+
+    context.message.metadata.weaponUuid = other.items.contents[0].uuid;
+
+    await assertDamageRefused(context, "weaponUnavailable");
+  });
+
+  it("refuse une augmentation des dégâts fixes après le jet", async () => {
+    const context = scenario();
+
+    context.attacker.items.contents[0].system.damage = 5;
+
+    await assertDamageRefused(context, "weaponChanged");
+  });
+
+  it("refuse une diminution des dégâts fixes après le jet", async () => {
+    const context = scenario();
+
+    context.attacker.items.contents[0].system.damage = 1;
+
+    await assertDamageRefused(context, "weaponChanged");
+  });
+
+  it("refuse une modification des dégâts fixes dans les métadonnées", async () => {
+    const context = scenario();
+
+    context.message.metadata.weaponDamage = 10;
+    context.message.metadata.expectedDamage = 14;
+
+    await assertDamageRefused(context, "weaponChanged");
+  });
+
+  it("refuse un changement de catégorie d'arme", async () => {
+    const context = scenario();
+
+    const weapon = context.attacker.items.contents[0];
+
+    weapon.system.weaponType = "natural";
+    weapon.system.equipped = false;
+
+    await assertDamageRefused(context, "weaponChanged");
+  });
+
+  it("autorise les modifications descriptives", async () => {
+    const { attacker, request, defender } = scenario();
+
+    const weapon = attacker.items.contents[0];
+
+    weapon.name = "Nouvelle épée";
+    weapon.img = "nouvelle-image.png";
+    weapon.system.weight = 10;
+    weapon.system.properties = "Description modifiée";
+
+    const result = await applyDamageFromAttack(request, fixture.player);
+
+    assert.equal(result.applied, true);
+    assert.equal(result.damage, 7);
+    assert.equal(defender.system.health.value, 3);
+  });
+
+  it("utilise une arme naturelle non équipée", async () => {
+    const attacker = fixture.actor(CharacterData);
+    const defender = fixture.actor(NPCData);
+
+    const weapon = attacker.items.contents[0];
+
+    weapon.system.weaponType = "natural";
+    weapon.system.equipped = false;
+
+    const target = fixture.token(defender);
+
+    const message = fixture.message({
+      attacker,
+      target,
+      total: 16,
+    });
+
+    const result = await applyDamageFromAttack(
+      { messageUuid: message.uuid },
+      fixture.player,
+    );
+
+    assert.equal(result.applied, true);
+    assert.equal(result.damage, 7);
+  });
+
+  it("applique une attaque à mains nues", async () => {
+    const { request, message } = scenario({
+      weaponDamage: 0,
+    });
+
+    assert.equal(message.metadata.weaponUuid, null);
+
+    const result = await applyDamageFromAttack(request, fixture.player);
+
+    assert.equal(result.applied, true);
+    assert.equal(result.damage, 4);
+    assert.equal(result.remainingHealth, 6);
+  });
+});
+
+describe("Dégâts MJ — Bonus et cohérence numérique", () => {
+  for (const [damageBonus, expected] of [
+    [2, 9],
+    [-2, 5],
+    [-10, 0],
+  ]) {
+    it(`applique un modificateur de ${damageBonus}`, async () => {
+      const { request, defender } = scenario({ damageBonus });
+
+      const result = await applyDamageFromAttack(request, fixture.player);
+
+      assert.equal(result.damage, expected);
+      assert.equal(result.applied, expected > 0);
+
+      assert.equal(defender.system.health.value, 10 - expected);
+    });
+  }
+
+  it("double uniquement la marge lors d'une Prouesse", async () => {
+    const { request } = scenario({
+      health: 20,
+      feat: 10,
+      damageBonus: 2,
+    });
+
+    const result = await applyDamageFromAttack(request, fixture.player);
+
+    assert.equal(result.damage, 13);
+    assert.equal(result.remainingHealth, 7);
+  });
+
+  it("refuse des dégâts annoncés différents du recalcul", async () => {
+    const context = scenario();
+
+    context.message.metadata.expectedDamage = 50;
+
+    await assertDamageRefused(context, "damageMismatch");
+  });
+
+  it("refuse un bonus modifié sans mise à jour des dégâts annoncés", async () => {
+    const context = scenario();
+
+    context.message.metadata.damageBonus = 4;
+
+    await assertDamageRefused(context, "damageMismatch");
+  });
+
+  it("refuse un bonus fractionnaire dans les métadonnées", async () => {
+    const { request, message, defender } = scenario();
+
+    message.metadata.damageBonus = 1.5;
+
+    await assert.rejects(
+      applyDamageFromAttack(request, fixture.player),
+      /Métadonnées d'attaque invalides/,
+    );
+
+    assert.deepEqual(defender.updateCalls, []);
+  });
+
+  it("refuse un total de dé fractionnaire", async () => {
+    const { request, message, defender } = scenario();
+
+    message.rolls[0] = {
+      total: 16.5,
+      formula: "1d20",
+    };
+
+    await assert.rejects(
+      applyDamageFromAttack(request, fixture.player),
+      /Résultat de dé invalide/,
+    );
+
+    assert.deepEqual(defender.updateCalls, []);
+  });
+});
+
+describe("Dégâts MJ — Cohérence de la Prouesse", () => {
+  it("refuse une modification du dé de Prouesse", async () => {
+    const context = scenario({
+      feat: 10,
+    });
+
+    context.attacker.system.featDice = 8;
+
+    await assertDamageRefused(context, "featChanged");
+  });
+
+  it("refuse un dé de Prouesse manquant", async () => {
+    const context = scenario({
+      feat: 10,
+    });
+
+    context.message.rolls.pop();
+
+    await assertDamageRefused(context, "featChanged");
+  });
+
+  it("refuse un dé supplémentaire non déclaré", async () => {
+    const context = scenario();
+
+    context.message.rolls.push({
+      total: 10,
+      formula: "1d10",
+    });
+
+    await assertDamageRefused(context, "featChanged");
+  });
+
+  for (const formula of [undefined, "1d8", "2d10", "1d10+1"]) {
+    it(`refuse une formule de Prouesse incohérente : ${formula}`, async () => {
+      const context = scenario({
+        feat: 10,
+      });
+
+      context.message.rolls[1] = {
+        total: 10,
+        formula,
+      };
+
+      await assertDamageRefused(context, "featChanged");
+    });
+  }
+
+  for (const total of [-1, 0, 11]) {
+    it(`refuse un résultat de Prouesse hors limites : ${total}`, async () => {
+      const context = scenario({
+        feat: 10,
+      });
+
+      context.message.rolls[1] = {
+        total,
+        formula: "1d10",
+      };
+
+      await assertDamageRefused(context, "featChanged");
+    });
+  }
+
+  it("accepte une formule équivalente normalisée", async () => {
+    const { request, message } = scenario({
+      feat: 10,
+      health: 20,
+    });
+
+    message.rolls[1] = {
+      total: 10,
+      formula: " 1D10 ",
+    };
+
+    const result = await applyDamageFromAttack(request, fixture.player);
+
+    assert.equal(result.applied, true);
+    assert.equal(result.damage, 11);
+  });
+
+  it("refuse une Prouesse déclarée pour un PNJ", async () => {
+    const context = scenario({
+      attackerModel: NPCData,
+      feat: 10,
+    });
+
+    context.message.metadata.featDie = 10;
+
+    await assertDamageRefused(context, "featChanged");
+  });
+});
+
+describe("Dégâts MJ — Identité et intégrité des documents", () => {
+  it("refuse un token associé à un nouvel acteur", async () => {
+    const context = scenario();
+
+    const replacement = fixture.actor(NPCData);
+
+    context.target.actor = replacement;
+
+    await assertDamageRefused(context, "targetChanged");
+
+    assert.equal(replacement.system.health.value, 10);
+
+    assert.deepEqual(replacement.updateCalls, []);
+  });
+
+  it("refuse une identité de défenseur modifiée dans les métadonnées", async () => {
+    const context = scenario();
+
+    context.message.metadata.targetActorUuid = "Actor.other";
+
+    await assertDamageRefused(context, "targetChanged");
+  });
+
+  it("préserve l'idempotence après suppression de l'arme", async () => {
+    const { attacker, defender, request } = scenario();
+
+    const first = await applyDamageFromAttack(request, fixture.player);
+
+    assert.equal(first.applied, true);
+
+    attacker.items.contents.length = 0;
+
+    const second = await applyDamageFromAttack(request, fixture.player);
+
+    assert.deepEqual(second, {
+      applied: false,
+      alreadyApplied: true,
+      damage: 0,
+      remainingHealth: 3,
+    });
+
+    assert.equal(defender.updateCalls.length, 1);
+  });
+
+  it("signale une mise à jour documentaire annulée", async () => {
+    const { request, defender } = scenario();
+
+    defender.update = async () => undefined;
+
+    await assert.rejects(
+      applyDamageFromAttack(request, fixture.player),
+      /Mise à jour des dégâts refusée/,
+    );
+
+    assert.equal(defender.system.health.value, 10);
+
+    assert.equal(
+      defender.getFlag("septaris", "appliedDamageAttacks"),
+      undefined,
+    );
   });
 });

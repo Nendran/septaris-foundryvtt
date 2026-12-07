@@ -276,3 +276,140 @@ describe("Étape 2.3 — enregistrement et réception côté MJ", () => {
     assert.equal(defender.system.health.value, 10);
   });
 });
+
+describe("Dégâts réseau — Réponses valides", () => {
+  for (const reason of [
+    "defenseChanged",
+    "targetChanged",
+    "weaponUnavailable",
+    "weaponChanged",
+    "featChanged",
+    "damageMismatch",
+  ]) {
+    it(`accepte le motif de refus ${reason}`, async () => {
+      const refusal = {
+        applied: false,
+        alreadyApplied: false,
+        damage: 0,
+        remainingHealth: 10,
+        reason,
+      };
+
+      fixture.gm.query = async () => refusal;
+
+      assert.deepEqual(
+        await requestDamageApplication("ChatMessage.example"),
+        refusal,
+      );
+    });
+  }
+
+  it("accepte une attaque déjà appliquée", async () => {
+    const result = {
+      applied: false,
+      alreadyApplied: true,
+      damage: 0,
+      remainingHealth: 3,
+    };
+
+    fixture.gm.query = async () => result;
+
+    assert.deepEqual(
+      await requestDamageApplication("ChatMessage.example"),
+      result,
+    );
+  });
+
+  it("accepte une attaque sans dégât", async () => {
+    const result = {
+      applied: false,
+      alreadyApplied: false,
+      damage: 0,
+      remainingHealth: 10,
+    };
+
+    fixture.gm.query = async () => result;
+
+    assert.deepEqual(
+      await requestDamageApplication("ChatMessage.example"),
+      result,
+    );
+  });
+});
+
+describe("Dégâts réseau — Réponses incohérentes", () => {
+  const valid = {
+    applied: false,
+    alreadyApplied: false,
+    damage: 0,
+    remainingHealth: 10,
+  };
+
+  for (const [label, overrides] of [
+    ["état déjà appliqué invalide", { alreadyApplied: "yes" }],
+    [
+      "états simultanément vrais",
+      {
+        applied: true,
+        alreadyApplied: true,
+        damage: 3,
+      },
+    ],
+    ["application réussie sans dégât", { applied: true }],
+    ["dégâts non nuls sans application", { damage: 3 }],
+    ["dégâts négatifs", { damage: -1 }],
+    [
+      "dégâts fractionnaires",
+      {
+        applied: true,
+        damage: 0.5,
+      },
+    ],
+    ["dégâts non numériques", { damage: "3" }],
+    ["dégâts non finis", { damage: Number.POSITIVE_INFINITY }],
+    ["PV négatifs", { remainingHealth: -1 }],
+    ["PV fractionnaires", { remainingHealth: 0.5 }],
+    ["PV non finis", { remainingHealth: Number.NaN }],
+    ["motif inconnu", { reason: "unknown" }],
+    ["motif nul", { reason: null }],
+    [
+      "application accompagnée d'un refus",
+      {
+        applied: true,
+        damage: 3,
+        reason: "weaponChanged",
+      },
+    ],
+    [
+      "attaque déjà appliquée accompagnée d'un refus",
+      {
+        alreadyApplied: true,
+        reason: "defenseChanged",
+      },
+    ],
+  ]) {
+    it(`rejette une réponse avec ${label}`, async () => {
+      fixture.gm.query = async () => ({
+        ...valid,
+        ...overrides,
+      });
+
+      await withoutConsoleError(async () => {
+        await assert.rejects(
+          requestDamageApplication("ChatMessage.example"),
+
+          (error) => {
+            assert.match(
+              error.message,
+              /Les dégâts n'ont pas pu être appliqués/,
+            );
+
+            assert.match(error.cause.message, /Réponse du MJ invalide/);
+
+            return true;
+          },
+        );
+      });
+    });
+  }
+});

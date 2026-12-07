@@ -354,10 +354,15 @@ function attachListeners(sheet, selectors = {}) {
   return root;
 }
 
-async function dispatchItemCommand(root, command, { itemId, groupId } = {}) {
+async function dispatchItemCommand(
+  root,
+  command,
+  { itemId, groupId, weaponSelection } = {},
+) {
   const control = new MockElement({
     itemCommand: command,
     groupId,
+    weaponSelection,
   });
 
   control.closestMatches.set("[data-item-command]", control);
@@ -1473,5 +1478,357 @@ describe("Acteurs — Contrats de défense", () => {
     assert.match(template, /\{\{#unless canToggleEquipment\}\}/);
 
     assert.match(template, /aria-pressed=/);
+  });
+});
+
+function createAttackSheet({
+  type = "character",
+  editable = true,
+  isOwner = true,
+  equipped = true,
+  weaponType = "manufactured",
+} = {}) {
+  const item = new MockItem({
+    id: "sword",
+    name: "Épée",
+    type: "weapon",
+
+    system: {
+      quantity: 1,
+      weight: 2,
+      damage: 4,
+      weaponType,
+      attackType: "melee",
+      range: null,
+      equipped,
+    },
+  });
+
+  const context = createSheet({
+    type,
+    editable,
+    isOwner,
+    items: [item],
+  });
+
+  item.parent = context.actor;
+  item.uuid = `${context.actor.uuid}.Item.${item.id}`;
+
+  return {
+    ...context,
+    item,
+  };
+}
+
+describe("Acteurs — Attaques disponibles", () => {
+  it("propose les mains nues sans arme", async () => {
+    const { sheet } = createSheet();
+
+    const context = await sheet._prepareContext({});
+
+    assert.deepEqual(
+      context.attackWeapons.map((weapon) => weapon.selection),
+      ["unarmed"],
+    );
+  });
+
+  it("propose une arme manufacturée équipée", async () => {
+    const { sheet, item } = createAttackSheet();
+
+    const context = await sheet._prepareContext({});
+
+    assert.deepEqual(
+      context.attackWeapons.map((weapon) => weapon.selection),
+      [item.uuid, "unarmed"],
+    );
+  });
+
+  it("exclut une arme manufacturée non équipée", async () => {
+    const { sheet } = createAttackSheet({
+      equipped: false,
+    });
+
+    const context = await sheet._prepareContext({});
+
+    assert.deepEqual(
+      context.attackWeapons.map((weapon) => weapon.selection),
+      ["unarmed"],
+    );
+  });
+
+  it("propose les armes naturelles", async () => {
+    const { sheet, item } = createAttackSheet({
+      weaponType: "natural",
+      equipped: false,
+    });
+
+    const context = await sheet._prepareContext({});
+
+    assert.deepEqual(
+      context.attackWeapons.map((weapon) => weapon.selection),
+      [item.uuid, "unarmed"],
+    );
+  });
+
+  it("actualise la liste après déséquipement", async () => {
+    const { sheet, item } = createAttackSheet();
+
+    const before = await sheet._prepareContext({});
+
+    assert.equal(before.attackWeapons.length, 2);
+
+    item.system.equipped = false;
+
+    const after = await sheet._prepareContext({});
+
+    assert.equal(after.attackWeapons.length, 1);
+  });
+
+  it("actualise la disponibilité dans l'inventaire", async () => {
+    const { sheet, item } = createAttackSheet();
+
+    const before = await sheet._prepareContext({});
+
+    const groupBefore = before.inventory.inventoryGroups.find(
+      (group) => group.id === "weapons",
+    );
+
+    assert.equal(groupBefore.items[0].canAttack, true);
+
+    item.system.equipped = false;
+
+    const after = await sheet._prepareContext({});
+
+    const groupAfter = after.inventory.inventoryGroups.find(
+      (group) => group.id === "weapons",
+    );
+
+    assert.equal(groupAfter.items[0].canAttack, false);
+  });
+});
+
+describe("Acteurs — Commandes d'attaque", () => {
+  for (const [type, withFeatDie] of [
+    ["character", true],
+    ["npc", false],
+  ]) {
+    it(`attaque depuis l'inventaire pour ${type}`, async () => {
+      const { sheet, actor, item } = createAttackSheet({ type });
+
+      const event = await dispatchItemCommand(
+        attachListeners(sheet),
+        "attack-item",
+        {
+          itemId: item.id,
+        },
+      );
+
+      assert.equal(event.defaultPrevented, true);
+
+      assert.deepEqual(rollCalls, [
+        [
+          actor.system,
+          withFeatDie,
+          "attack",
+          {
+            weaponUuid: item.uuid,
+          },
+        ],
+      ]);
+    });
+
+    it(`attaque depuis l'onglet Actions pour ${type}`, async () => {
+      const { sheet, actor, item } = createAttackSheet({ type });
+
+      await dispatchItemCommand(attachListeners(sheet), "attack-weapon", {
+        weaponSelection: item.uuid,
+      });
+
+      assert.deepEqual(rollCalls, [
+        [
+          actor.system,
+          withFeatDie,
+          "attack",
+          {
+            weaponUuid: item.uuid,
+          },
+        ],
+      ]);
+    });
+
+    it(`attaque à mains nues pour ${type}`, async () => {
+      const { sheet, actor } = createAttackSheet({ type });
+
+      await dispatchItemCommand(attachListeners(sheet), "attack-weapon", {
+        weaponSelection: "unarmed",
+      });
+
+      assert.deepEqual(rollCalls, [
+        [
+          actor.system,
+          withFeatDie,
+          "attack",
+          {
+            weaponUuid: null,
+          },
+        ],
+      ]);
+    });
+  }
+
+  it("ignore une sélection vide", async () => {
+    const { sheet } = createAttackSheet();
+
+    await dispatchItemCommand(attachListeners(sheet), "attack-weapon", {
+      weaponSelection: "",
+    });
+
+    assert.deepEqual(rollCalls, []);
+  });
+
+  it("ignore une sélection absente", async () => {
+    const { sheet } = createAttackSheet();
+
+    await dispatchItemCommand(attachListeners(sheet), "attack-weapon");
+
+    assert.deepEqual(rollCalls, []);
+  });
+
+  it("ignore un Item introuvable", async () => {
+    const { sheet } = createAttackSheet();
+
+    await dispatchItemCommand(attachListeners(sheet), "attack-item", {
+      itemId: "unknown",
+    });
+
+    assert.deepEqual(rollCalls, []);
+  });
+
+  for (const permissions of [{ editable: false }, { isOwner: false }]) {
+    it(`refuse les attaques sans permission : ${JSON.stringify(permissions)}`, async () => {
+      const { sheet, item } = createAttackSheet(permissions);
+
+      const attackButton = new MockElement();
+
+      const root = attachListeners(sheet, {
+        "#attack": [attackButton],
+      });
+
+      await attackButton.fire("click");
+
+      await dispatchItemCommand(root, "attack-item", {
+        itemId: item.id,
+      });
+
+      await dispatchItemCommand(root, "attack-weapon", {
+        weaponSelection: item.uuid,
+      });
+
+      assert.deepEqual(rollCalls, []);
+    });
+  }
+
+  it("ignore une commande d'attaque désactivée", async () => {
+    const { sheet, item } = createAttackSheet();
+
+    const control = new MockHTMLButtonElement({
+      itemCommand: "attack-weapon",
+      weaponSelection: item.uuid,
+    });
+
+    control.disabled = true;
+
+    control.closestMatches.set("[data-item-command]", control);
+
+    await attachListeners(sheet).fire("click", {
+      target: control,
+    });
+
+    assert.deepEqual(rollCalls, []);
+    assert.equal(control.disabled, true);
+  });
+
+  it("réactive le bouton après une attaque", async () => {
+    const { sheet, item } = createAttackSheet();
+
+    const control = new MockHTMLButtonElement({
+      itemCommand: "attack-weapon",
+      weaponSelection: item.uuid,
+    });
+
+    control.closestMatches.set("[data-item-command]", control);
+
+    await attachListeners(sheet).fire("click", {
+      target: control,
+    });
+
+    assert.equal(rollCalls.length, 1);
+    assert.equal(control.disabled, false);
+  });
+});
+
+describe("Acteurs — Contrats des interfaces d'attaque", () => {
+  it("enregistre le template des attaques disponibles", () => {
+    assert.ok(
+      ACTOR_ITEM_TEMPLATES.includes(
+        "systems/septaris/templates/actors/parts/attack-list.hbs",
+      ),
+    );
+  });
+
+  it("intègre les attaques disponibles à l'onglet Actions", () => {
+    const template = readTemplate("actors/parts/actions.hbs");
+
+    assert.match(template, /attack-list\.hbs/);
+  });
+
+  it("utilise une commande d'attaque par arme disponible", () => {
+    const template = readTemplate("actors/parts/attack-list.hbs");
+
+    assert.match(template, /data-item-command="attack-weapon"/);
+
+    assert.match(template, /data-weapon-selection="{{selection}}"/);
+
+    assert.ok(template.includes("{{#if ../canManageItems}}"));
+  });
+
+  it("conditionne les attaques depuis l'inventaire", () => {
+    const template = readTemplate("actors/parts/item-row.hbs");
+
+    assert.match(template, /{{#if canAttack}}/);
+
+    assert.match(template, /data-item-command="attack-item"/);
+  });
+
+  it("ne déclenche pas la soumission du formulaire pour une attaque", () => {
+    for (const path of ["actors/character-sheet.hbs", "actors/npc-sheet.hbs"]) {
+      const template = readTemplate(path);
+
+      assert.match(template, /<button\s+type="button"\s+id="attack"/);
+    }
+  });
+
+  it("utilise des boutons pour ouvrir les fiches Item", () => {
+    const template = readTemplate("actors/parts/item-row.hbs");
+
+    assert.doesNotMatch(template, /href=["']#["']/);
+
+    const buttons = [
+      ...template.matchAll(/<button\b[^>]*data-item-command="open"/g),
+    ];
+
+    assert.equal(buttons.length, 2);
+
+    for (const button of buttons) {
+      assert.match(button[0], /type="button"/);
+    }
+  });
+
+  it("n'ajoute aucune commande d'attaque aux fiches Item", () => {
+    for (const path of ["items/item-sheet.hbs", "items/weapon.hbs"]) {
+      const template = readTemplate(path);
+
+      assert.doesNotMatch(template, /data-item-command="attack-(item|weapon)"/);
+    }
   });
 });
