@@ -16,6 +16,8 @@ class MockItemSheetV2 {
   _prepareSubmitData(_event, _form, formData) {
     return Object.fromEntries(formData);
   }
+
+  _attachPartListeners() {}
 }
 
 class MockHTMLInputElement {
@@ -534,5 +536,373 @@ describe("Item — Templates communs", () => {
 
     assert.ok(template.includes('name="{{fieldName}}"'));
     assert.ok(template.includes('value="{{value}}"'));
+  });
+});
+
+describe("Item — Changement de catégorie d'arme", () => {
+  for (const [previous, next] of [
+    ["manufactured", "natural"],
+    ["natural", "manufactured"],
+  ]) {
+    it(`réinitialise l'équipement lors du passage de ${previous} vers ${next}`, () => {
+      const { sheet } = createSheet("weapon", {
+        weaponType: previous,
+        equipped: previous === "manufactured",
+      });
+
+      const formData = new Map([["system.weaponType", next]]);
+
+      const result = sheet._prepareSubmitData({}, createForm(), formData);
+
+      assert.equal(result["system.weaponType"], next);
+
+      assert.equal(result["system.equipped"], false);
+    });
+  }
+
+  it("conserve l'équipement si la catégorie est inchangée", () => {
+    const { sheet } = createSheet("weapon", {
+      weaponType: "manufactured",
+      equipped: true,
+    });
+
+    const formData = new Map([
+      ["system.weaponType", "manufactured"],
+      ["system.damage", 5],
+    ]);
+
+    const result = sheet._prepareSubmitData({}, createForm(), formData);
+
+    assert.ok(!Object.hasOwn(result, "system.equipped"));
+  });
+
+  it("ignore une catégorie absente ou inconnue", () => {
+    const { sheet } = createSheet("weapon", {
+      weaponType: "manufactured",
+      equipped: true,
+    });
+
+    for (const formData of [
+      new Map(),
+      new Map([["system.weaponType", "invalid"]]),
+    ]) {
+      const result = sheet._prepareSubmitData({}, createForm(), formData);
+
+      assert.ok(!Object.hasOwn(result, "system.equipped"));
+    }
+  });
+});
+
+// --------------------------------------------------
+// Mocks complémentaires
+// --------------------------------------------------
+
+class MockEquipmentActor {
+  constructor(item, isOwner = true) {
+    this.uuid = "Actor.test";
+    this.isOwner = isOwner;
+
+    this.items = new Map([[item.id, item]]);
+  }
+}
+
+globalThis.foundry.documents = {
+  Actor: MockEquipmentActor,
+};
+
+const equipmentNotifications = [];
+
+globalThis.ui = {
+  notifications: {
+    warn(message, options) {
+      equipmentNotifications.push({
+        message,
+        options,
+      });
+    },
+
+    error(message, options) {
+      equipmentNotifications.push({
+        message,
+        options,
+      });
+    },
+  },
+};
+
+function createEmbeddedSheet({
+  type = "equipment",
+  system = {
+    quantity: 1,
+    equipped: false,
+  },
+  editable = true,
+  isOwner = true,
+} = {}) {
+  equipmentNotifications.length = 0;
+
+  const { sheet, item } = createSheet(type, system, {
+    editable,
+    isOwner,
+  });
+
+  item.id = "item-test";
+  item.uuid = `Actor.test.Item.${item.id}`;
+
+  item.parent = new MockEquipmentActor(item, isOwner);
+
+  const updates = [];
+
+  item.update = async (data) => {
+    updates.push(structuredClone(data));
+
+    system.equipped = data["system.equipped"];
+
+    return item;
+  };
+
+  return {
+    sheet,
+    item,
+    system,
+    updates,
+  };
+}
+
+function attachEquipmentButton(sheet) {
+  const listeners = new Map();
+
+  const button = {
+    disabled: false,
+
+    addEventListener(type, callback) {
+      listeners.set(type, callback);
+    },
+  };
+
+  const htmlElement = {
+    querySelector(selector) {
+      assert.equal(selector, "[data-item-equipment-toggle]");
+
+      return button;
+    },
+  };
+
+  sheet._attachPartListeners("form", htmlElement, {});
+
+  return {
+    button,
+
+    async click() {
+      await listeners.get("click")?.({
+        preventDefault() {},
+      });
+    },
+  };
+}
+
+// --------------------------------------------------
+// Équipement depuis une fiche Item
+// --------------------------------------------------
+
+describe("Item — Commandes d'équipement", () => {
+  it("affiche les commandes d'un Item intégré équipable", async () => {
+    const { sheet } = createEmbeddedSheet();
+
+    const context = await sheet._prepareContext({});
+
+    assert.equal(context.equipment.show, true);
+
+    assert.equal(context.equipment.canManage, true);
+
+    assert.equal(context.equipment.canToggleEquipment, true);
+  });
+
+  it("masque les commandes d'un Item mondial", async () => {
+    const { sheet } = createSheet("equipment", {
+      quantity: 1,
+      equipped: false,
+    });
+
+    const context = await sheet._prepareContext({});
+
+    assert.equal(context.equipment.show, false);
+  });
+
+  it("masque les commandes d'une arme naturelle", async () => {
+    const { sheet } = createEmbeddedSheet({
+      type: "weapon",
+
+      system: {
+        weaponType: "natural",
+        quantity: 1,
+        equipped: false,
+      },
+    });
+
+    const context = await sheet._prepareContext({});
+
+    assert.equal(context.equipment.show, false);
+  });
+
+  it("équipe puis déséquipe l'Item", async () => {
+    const { sheet, system, updates } = createEmbeddedSheet();
+
+    const control = attachEquipmentButton(sheet);
+
+    await control.click();
+
+    assert.equal(system.equipped, true);
+    assert.equal(control.button.disabled, false);
+
+    await control.click();
+
+    assert.equal(system.equipped, false);
+
+    assert.deepEqual(updates, [
+      { "system.equipped": true },
+      { "system.equipped": false },
+    ]);
+  });
+
+  it("ignore un bouton désactivé", async () => {
+    const { sheet, updates } = createEmbeddedSheet();
+
+    const control = attachEquipmentButton(sheet);
+
+    control.button.disabled = true;
+
+    await control.click();
+
+    assert.deepEqual(updates, []);
+  });
+
+  it("interdit les modifications en lecture seule", async () => {
+    const { sheet, updates } = createEmbeddedSheet({
+      editable: false,
+    });
+
+    await attachEquipmentButton(sheet).click();
+
+    assert.deepEqual(updates, []);
+  });
+
+  it("refuse les équipements empilés", async () => {
+    const { sheet, updates } = createEmbeddedSheet({
+      system: {
+        quantity: 3,
+        equipped: false,
+      },
+    });
+
+    const control = attachEquipmentButton(sheet);
+
+    await control.click();
+
+    assert.deepEqual(updates, []);
+
+    assert.equal(
+      equipmentNotifications[0].message,
+      "SEPTARIS.Equipment.Error.invalidQuantity",
+    );
+
+    assert.equal(control.button.disabled, false);
+  });
+
+  it("réactive le bouton après une exception", async () => {
+    const { sheet, item } = createEmbeddedSheet();
+
+    item.update = async () => {
+      throw new Error("Échec simulé");
+    };
+
+    const control = attachEquipmentButton(sheet);
+
+    const originalConsoleError = console.error;
+
+    try {
+      console.error = () => {};
+
+      await control.click();
+    } finally {
+      console.error = originalConsoleError;
+    }
+
+    assert.equal(control.button.disabled, false);
+
+    assert.equal(
+      equipmentNotifications[0].message,
+      "SEPTARIS.Inventory.OperationFailed",
+    );
+  });
+
+  it("ignore un rendu sans bouton d'équipement", () => {
+    const { sheet } = createSheet("ability");
+
+    assert.doesNotThrow(() => {
+      sheet._attachPartListeners(
+        "form",
+        {
+          querySelector: () => null,
+        },
+        {},
+      );
+    });
+  });
+
+  it("ignore les parties autres que le formulaire", () => {
+    const { sheet } = createSheet("equipment");
+
+    assert.doesNotThrow(() => {
+      sheet._attachPartListeners("other", {}, {});
+    });
+  });
+});
+
+// --------------------------------------------------
+// Contrats des templates
+// --------------------------------------------------
+
+describe("Item — Templates d'équipement", () => {
+  it("utilise le template commun pour les trois types équipables", () => {
+    for (const name of ["weapon", "armor", "equipment"]) {
+      const template = readTemplate(name);
+
+      assert.match(template, /equipment-state\.hbs/);
+
+      assert.doesNotMatch(template, /name=["']system\.equipped["']/);
+    }
+  });
+
+  it("respecte les états et permissions d'équipement", () => {
+    const template = readTemplate("equipment-state");
+
+    assert.match(template, /\{\{#if equipment\.show\}\}/);
+
+    assert.match(template, /\{\{#if equipment\.canManage\}\}/);
+
+    assert.match(template, /\{\{#unless equipment\.canToggleEquipment\}\}/);
+
+    assert.match(template, /data-item-equipment-toggle/);
+  });
+
+  it("dispose des traductions des restrictions", () => {
+    for (const reason of [
+      "unsupported",
+      "naturalWeapon",
+      "invalidQuantity",
+      "notEmbedded",
+      "permission",
+      "updateRejected",
+    ]) {
+      const key = `SEPTARIS.Equipment.Error.${reason}`;
+
+      assert.ok(
+        Object.hasOwn(translations, key),
+        `Traduction manquante : ${key}`,
+      );
+
+      assert.ok(translations[key].trim().length > 0);
+    }
   });
 });

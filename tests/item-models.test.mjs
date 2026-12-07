@@ -11,8 +11,10 @@ class MockHTMLField extends MockField {}
 class MockNumberField extends MockField {}
 class MockBooleanField extends MockField {}
 class MockStringField extends MockField {}
-class MockTypeDataModel {}
-
+// biome-ignore lint/complexity/noStaticOnlyClass: Mock of Foundry's TypeDataModel inheritance.
+class MockTypeDataModel {
+  static validateJoint() {}
+}
 globalThis.foundry = {
   abstract: {
     TypeDataModel: MockTypeDataModel,
@@ -383,5 +385,92 @@ describe("Item — Contraintes intermodèles", () => {
     const descriptions = schemas.map((schema) => schema.description);
 
     assert.equal(new Set(descriptions).size, models.length);
+  });
+});
+
+describe("Item — Validation conjointe de l'équipement", () => {
+  it("accepte un équipement individuel équipé", () => {
+    assert.doesNotThrow(() => {
+      EquipmentData.validateJoint({
+        quantity: 1,
+        equipped: true,
+      });
+    });
+  });
+
+  it("refuse un équipement empilé équipé", () => {
+    assert.throws(() => {
+      EquipmentData.validateJoint({
+        quantity: 3,
+        equipped: true,
+      });
+    }, /quantité égale à 1/);
+  });
+
+  it("refuse un équipement épuisé équipé", () => {
+    assert.throws(() => {
+      EquipmentData.validateJoint({
+        quantity: 0,
+        equipped: true,
+      });
+    }, /quantité égale à 1/);
+  });
+
+  it("accepte les quantités multiples non équipées", () => {
+    assert.doesNotThrow(() => {
+      EquipmentData.validateJoint({
+        quantity: 3,
+        equipped: false,
+      });
+    });
+  });
+
+  it("accepte un équipement épuisé non équipé", () => {
+    assert.doesNotThrow(() => {
+      EquipmentData.validateJoint({
+        quantity: 0,
+        equipped: false,
+      });
+    });
+  });
+
+  it("accepte une arme manufacturée équipée", () => {
+    assert.doesNotThrow(() => {
+      WeaponData.validateJoint({
+        weaponType: "manufactured",
+        quantity: 1,
+        equipped: true,
+      });
+    });
+  });
+
+  it("accepte une arme manufacturée non équipée", () => {
+    assert.doesNotThrow(() => {
+      WeaponData.validateJoint({
+        weaponType: "manufactured",
+        quantity: 1,
+        equipped: false,
+      });
+    });
+  });
+
+  it("refuse une arme naturelle équipée", () => {
+    assert.throws(() => {
+      WeaponData.validateJoint({
+        weaponType: "natural",
+        quantity: 1,
+        equipped: true,
+      });
+    }, /arme naturelle/);
+  });
+
+  it("accepte une arme naturelle non équipée", () => {
+    assert.doesNotThrow(() => {
+      WeaponData.validateJoint({
+        weaponType: "natural",
+        quantity: 1,
+        equipped: false,
+      });
+    });
   });
 });

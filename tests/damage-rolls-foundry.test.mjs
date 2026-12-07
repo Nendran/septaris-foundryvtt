@@ -337,3 +337,165 @@ describe("Étape 2.2 — dégâts dans les jets Foundry", () => {
     assert.equal(directUpdates.length, 0);
   });
 });
+
+describe("Jets d'attaque — Défense équipée", () => {
+  it("utilise la défense finale du PNJ", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+
+    const defender = createNPC("Cible", 12);
+
+    defender.actor.items = {
+      contents: [
+        {
+          type: "armor",
+
+          system: {
+            quantity: 1,
+            equipped: true,
+            defenseBonus: 2,
+          },
+        },
+      ],
+    };
+
+    defender.system.defenseAdjustment = 1;
+
+    prepare({
+      targets: [defender.actor],
+      totals: [18, 2],
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.equal(card().difficulty, 15);
+    assert.equal(card().marginLabel, 3);
+    assert.equal(card().damage, 6);
+
+    assert.equal(messages[0].flags.septaris.attack.targetDefense, 15);
+  });
+
+  it("utilise la défense finale d'un PJ", async () => {
+    const attacker = createNPC("Orque", 12, 3);
+
+    const defender = createCharacter("Guerrier");
+
+    defender.actor.items = {
+      contents: [
+        {
+          type: "armor",
+
+          system: {
+            quantity: 1,
+            equipped: true,
+            defenseBonus: 2,
+          },
+        },
+      ],
+    };
+
+    prepare({
+      targets: [defender.actor],
+      totals: [17],
+    });
+
+    await roll(attacker.system, false, "attack");
+
+    // Base 11 + protection 2 = 13.
+    assert.equal(card().difficulty, 13);
+    assert.equal(card().damage, 7);
+
+    assert.equal(messages[0].flags.septaris.attack.targetDefense, 13);
+  });
+
+  it("ignore les protections non équipées", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+
+    const defender = createNPC("Cible", 12);
+
+    defender.actor.items = {
+      contents: [
+        {
+          type: "armor",
+
+          system: {
+            quantity: 1,
+            equipped: false,
+            defenseBonus: 5,
+          },
+        },
+      ],
+    };
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.equal(card().difficulty, 12);
+    assert.equal(card().damage, 7);
+  });
+
+  it("refuse une attaque contre une défense invalide", async () => {
+    const attacker = createCharacter("Guerrier");
+
+    const defender = createNPC("Cible", Number.NaN);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [16, 2],
+    });
+
+    await roll(attacker.system, true, "attack");
+
+    assert.deepEqual(messages, []);
+    assert.deepEqual(evaluated, []);
+    assert.deepEqual(remoteRequests, []);
+
+    assert.ok(notifications.includes("SEPTARIS.Roll.InvalidDefense"));
+  });
+
+  it("avertit explicitement lorsque le MJ refuse les dégâts pour une défense modifiée", async () => {
+    const attacker = createCharacter("Guerrier", 3);
+
+    const defender = createNPC("Cible", 12);
+
+    prepare({
+      targets: [defender.actor],
+      totals: [18, 2],
+    });
+
+    const gm = game.users.activeGM;
+    const originalQuery = gm.query;
+
+    let queryCount = 0;
+
+    gm.query = async () => {
+      queryCount++;
+
+      return {
+        applied: false,
+        alreadyApplied: false,
+        damage: 0,
+        remainingHealth: 10,
+        reason: "defenseChanged",
+      };
+    };
+
+    try {
+      await roll(attacker.system, true, "attack");
+    } finally {
+      gm.query = originalQuery;
+    }
+
+    assert.equal(queryCount, 1);
+
+    assert.equal(defender.system.health.value, 10);
+
+    assert.ok(notifications.includes("SEPTARIS.Roll.DefenseChanged"));
+
+    // Le résultat annoncé du jet est conservé.
+    assert.equal(card().damage, 9);
+  });
+});

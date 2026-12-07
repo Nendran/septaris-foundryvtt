@@ -96,6 +96,8 @@ class MockActorSheetV2 {
   }
 }
 
+class MockEquipmentActor {}
+
 class MockItem {
   constructor({
     id = "item-test",
@@ -137,6 +139,10 @@ let confirmHandler = async () => true;
 const confirmCalls = [];
 
 globalThis.foundry = {
+  documents: {
+    Actor: MockEquipmentActor,
+  },
+
   applications: {
     api: {
       HandlebarsApplicationMixin: (Base) => Base,
@@ -173,6 +179,10 @@ const notifications = [];
 globalThis.ui = {
   notifications: {
     error(message, options) {
+      notifications.push({ message, options });
+    },
+
+    warn(message, options) {
       notifications.push({ message, options });
     },
   },
@@ -1103,5 +1113,365 @@ describe("Acteurs — Recherche et affichage", () => {
         .closed,
       false,
     );
+  });
+});
+
+// --------------------------------------------------
+// Helpers spécifiques à l'équipement
+// --------------------------------------------------
+
+function createEquipmentSheet({
+  type = "armor",
+  system = {
+    quantity: 1,
+    equipped: false,
+    defenseBonus: 2,
+  },
+  editable = true,
+  isOwner = true,
+  itemOwner = true,
+} = {}) {
+  const item = new MockItem({
+    type,
+    system,
+    isOwner: itemOwner,
+  });
+
+  const context = createSheet({
+    editable,
+    isOwner,
+    items: [item],
+  });
+
+  Object.setPrototypeOf(context.actor, MockEquipmentActor.prototype);
+
+  item.parent = context.actor;
+  item.uuid = `${context.actor.uuid}.Item.${item.id}`;
+
+  assert.equal(globalThis.foundry.documents?.Actor, MockEquipmentActor);
+
+  assert.ok(item.parent instanceof foundry.documents.Actor);
+
+  assert.equal(context.actor.items.get(item.id), item);
+
+  const itemUpdates = [];
+
+  item.update = async (changes) => {
+    itemUpdates.push(structuredClone(changes));
+
+    item.system.equipped = changes["system.equipped"];
+
+    return item;
+  };
+
+  return {
+    ...context,
+    item,
+    itemUpdates,
+  };
+}
+
+// --------------------------------------------------
+// Commandes d'équipement
+// --------------------------------------------------
+
+describe("Acteurs — Équipement des Item", () => {
+  it("équipe une protection depuis l'inventaire", async () => {
+    const { sheet, item, itemUpdates } = createEquipmentSheet();
+
+    await dispatchItemCommand(attachListeners(sheet), "toggle-equipment", {
+      itemId: item.id,
+    });
+
+    assert.equal(item.system.equipped, true);
+
+    assert.deepEqual(itemUpdates, [{ "system.equipped": true }]);
+  });
+
+  it("déséquipe une protection depuis l'inventaire", async () => {
+    const { sheet, item, itemUpdates } = createEquipmentSheet({
+      system: {
+        quantity: 1,
+        equipped: true,
+      },
+    });
+
+    await dispatchItemCommand(attachListeners(sheet), "toggle-equipment", {
+      itemId: item.id,
+    });
+
+    assert.equal(item.system.equipped, false);
+
+    assert.deepEqual(itemUpdates, [{ "system.equipped": false }]);
+  });
+
+  it("refuse l'équipement d'une pile", async () => {
+    const { sheet, item, itemUpdates } = createEquipmentSheet({
+      type: "equipment",
+
+      system: {
+        quantity: 3,
+        equipped: false,
+      },
+    });
+
+    await dispatchItemCommand(attachListeners(sheet), "toggle-equipment", {
+      itemId: item.id,
+    });
+
+    assert.equal(item.system.equipped, false);
+    assert.deepEqual(itemUpdates, []);
+
+    assert.deepEqual(notifications, [
+      {
+        message: "SEPTARIS.Equipment.Error.invalidQuantity",
+
+        options: {
+          localize: true,
+        },
+      },
+    ]);
+  });
+
+  it("refuse l'équipement d'une arme naturelle", async () => {
+    const { sheet, item, itemUpdates } = createEquipmentSheet({
+      type: "weapon",
+
+      system: {
+        weaponType: "natural",
+        quantity: 1,
+        equipped: false,
+      },
+    });
+
+    await dispatchItemCommand(attachListeners(sheet), "toggle-equipment", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(itemUpdates, []);
+
+    assert.equal(
+      notifications[0].message,
+      "SEPTARIS.Equipment.Error.naturalWeapon",
+    );
+  });
+
+  it("interdit l'équipement en lecture seule", async () => {
+    const { sheet, item, itemUpdates } = createEquipmentSheet({
+      editable: false,
+    });
+
+    await dispatchItemCommand(attachListeners(sheet), "toggle-equipment", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(itemUpdates, []);
+  });
+
+  it("interdit l'équipement d'un Item non possédé", async () => {
+    const { sheet, item, itemUpdates } = createEquipmentSheet({
+      itemOwner: false,
+    });
+
+    await dispatchItemCommand(attachListeners(sheet), "toggle-equipment", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(itemUpdates, []);
+
+    assert.equal(
+      notifications[0].message,
+      "SEPTARIS.Equipment.Error.permission",
+    );
+  });
+
+  it("ignore un Item introuvable", async () => {
+    const { sheet, itemUpdates } = createEquipmentSheet();
+
+    await dispatchItemCommand(attachListeners(sheet), "toggle-equipment", {
+      itemId: "unknown",
+    });
+
+    assert.deepEqual(itemUpdates, []);
+  });
+
+  it("actualise l'état d'équipement dans le contexte", async () => {
+    const { sheet, item } = createEquipmentSheet();
+
+    const root = attachListeners(sheet);
+
+    await dispatchItemCommand(root, "toggle-equipment", { itemId: item.id });
+
+    const context = await sheet._prepareContext({});
+
+    const armor = context.inventory.inventoryGroups.find(
+      (group) => group.id === "armors",
+    ).items[0];
+
+    assert.equal(armor.equipped, true);
+    assert.equal(armor.canToggleEquipment, true);
+
+    assert.equal(armor.equipmentBlocked, false);
+  });
+
+  it("signale une exception lors de l'équipement", async () => {
+    const { sheet, item } = createEquipmentSheet();
+
+    item.update = async () => {
+      throw new Error("Échec simulé");
+    };
+
+    const originalConsoleError = console.error;
+
+    try {
+      console.error = () => {};
+
+      await dispatchItemCommand(attachListeners(sheet), "toggle-equipment", {
+        itemId: item.id,
+      });
+    } finally {
+      console.error = originalConsoleError;
+    }
+
+    assert.equal(item.system.equipped, false);
+
+    assert.deepEqual(notifications, [
+      {
+        message: "SEPTARIS.Inventory.OperationFailed",
+
+        options: {
+          localize: true,
+        },
+      },
+    ]);
+  });
+});
+
+// --------------------------------------------------
+// Copies d'objets
+// --------------------------------------------------
+
+describe("Acteurs — Copie des Item équipés", () => {
+  it("crée une copie non équipée sans modifier l'original", async () => {
+    const { sheet, created } = createSheet();
+
+    const source = new MockItem({
+      id: "original",
+      name: "Armure de cuir",
+      type: "armor",
+
+      parent: {
+        uuid: "Actor.other",
+      },
+
+      system: {
+        quantity: 1,
+        equipped: true,
+        defenseBonus: 2,
+      },
+    });
+
+    source.toObject = () => ({
+      _id: source.id,
+      name: source.name,
+      type: source.type,
+      img: source.img,
+      system: structuredClone(source.system),
+    });
+
+    const copy = await sheet._onDropItem({}, source);
+
+    assert.ok(copy instanceof MockItem);
+
+    assert.notEqual(copy.id, source.id);
+
+    assert.equal(copy.system.equipped, false);
+    assert.equal(copy.system.defenseBonus, 2);
+
+    assert.equal(source.system.equipped, true);
+
+    assert.equal(created.length, 1);
+
+    assert.equal(created[0].documentType, "Item");
+
+    assert.equal(created[0].data[0]._id, undefined);
+
+    assert.equal(created[0].data[0].folder, null);
+
+    assert.deepEqual(sheet.nativeDrops, []);
+
+    copy.system.defenseBonus = 5;
+
+    assert.equal(source.system.defenseBonus, 2);
+  });
+
+  it("conserve l'état équipé lors d'un dépôt sur le même acteur", async () => {
+    const { sheet, actor, created } = createSheet();
+
+    const item = new MockItem({
+      parent: actor,
+
+      system: {
+        quantity: 1,
+        equipped: true,
+      },
+    });
+
+    const result = await sheet._onDropItem({}, item);
+
+    assert.equal(result, item);
+    assert.equal(item.system.equipped, true);
+    assert.deepEqual(created, []);
+    assert.deepEqual(sheet.nativeDrops, []);
+  });
+});
+
+// --------------------------------------------------
+// Contrats des interfaces
+// --------------------------------------------------
+
+describe("Acteurs — Contrats de défense", () => {
+  it("réserve la modification de la défense de base aux PNJ", () => {
+    const character = readTemplate("actors/character-sheet.hbs");
+
+    const npc = readTemplate("actors/npc-sheet.hbs");
+
+    assert.doesNotMatch(character, /name=["']system\.baseDefense["']/);
+
+    assert.match(npc, /name=["']system\.baseDefense["']/);
+  });
+
+  it("affiche les trois composantes de la défense", () => {
+    for (const path of ["actors/character-sheet.hbs", "actors/npc-sheet.hbs"]) {
+      const template = readTemplate(path);
+
+      assert.match(template, /\{\{system\.defense\}\}/);
+
+      assert.match(template, /\{\{system\.baseDefense\}\}/);
+
+      assert.match(template, /\{\{system\.armorDefenseBonus\}\}/);
+
+      assert.match(template, /name=["']system\.defenseAdjustment["']/);
+    }
+  });
+
+  it("ne permet plus de modifier directement la défense finale", () => {
+    for (const path of ["actors/character-sheet.hbs", "actors/npc-sheet.hbs"]) {
+      const template = readTemplate(path);
+
+      assert.doesNotMatch(template, /name=["']system\.defense["']/);
+
+      assert.doesNotMatch(template, /name=["']system\.defenseBonus["']/);
+    }
+  });
+
+  it("utilise une commande d'équipement dédiée", () => {
+    const template = readTemplate("actors/parts/item-row.hbs");
+
+    assert.match(template, /data-item-command=["']toggle-equipment["']/);
+
+    assert.match(template, /\{\{#unless canToggleEquipment\}\}/);
+
+    assert.match(template, /aria-pressed=/);
   });
 });

@@ -344,3 +344,219 @@ describe("Étape 2.3 — validations et permissions côté MJ", () => {
     );
   });
 });
+
+describe("Dégâts — Cohérence de la défense", () => {
+  it("refuse les dégâts si la défense a augmenté", async () => {
+    const { request, defender } = scenario();
+
+    defender.system.baseDefense += 2;
+
+    const result = await applyDamageFromAttack(request, fixture.player);
+
+    assert.deepEqual(result, {
+      applied: false,
+      alreadyApplied: false,
+      damage: 0,
+      remainingHealth: 10,
+      reason: "defenseChanged",
+    });
+
+    assert.deepEqual(defender.updateCalls, []);
+
+    assert.equal(defender.system.health.value, 10);
+
+    assert.equal(
+      defender.getFlag("septaris", "appliedDamageAttacks"),
+      undefined,
+    );
+  });
+
+  it("refuse les dégâts si la défense a diminué", async () => {
+    const { request, defender } = scenario();
+
+    defender.system.baseDefense -= 2;
+
+    const result = await applyDamageFromAttack(request, fixture.player);
+
+    assert.equal(result.reason, "defenseChanged");
+
+    assert.equal(result.applied, false);
+    assert.deepEqual(defender.updateCalls, []);
+  });
+
+  it("détecte une modification des caractéristiques d'un PJ", async () => {
+    const { request, defender } = scenario({
+      defenderModel: CharacterData,
+    });
+
+    defender.system.characteristics.dexterity = 18;
+
+    const result = await applyDamageFromAttack(request, fixture.player);
+
+    assert.equal(result.reason, "defenseChanged");
+
+    assert.deepEqual(defender.updateCalls, []);
+  });
+
+  it("détecte l'équipement d'une protection après le jet", async () => {
+    const { request, defender } = scenario();
+
+    defender.items.contents.push({
+      type: "armor",
+
+      system: {
+        quantity: 1,
+        equipped: true,
+        defenseBonus: 2,
+      },
+    });
+
+    assert.equal(defender.system.defense, 14);
+
+    const result = await applyDamageFromAttack(request, fixture.player);
+
+    assert.equal(result.reason, "defenseChanged");
+
+    assert.deepEqual(defender.updateCalls, []);
+  });
+
+  it("détecte une modification de l'ajustement manuel", async () => {
+    const { request, defender } = scenario();
+
+    defender.system.defenseAdjustment = 1;
+
+    const result = await applyDamageFromAttack(request, fixture.player);
+
+    assert.equal(result.reason, "defenseChanged");
+
+    assert.deepEqual(defender.updateCalls, []);
+  });
+
+  it("autorise une modification qui ne change pas la défense finale", async () => {
+    const { request, defender } = scenario();
+
+    defender.items.contents.push({
+      type: "weapon",
+
+      system: {
+        weaponType: "manufactured",
+        quantity: 1,
+        equipped: true,
+      },
+    });
+
+    const result = await applyDamageFromAttack(request, fixture.player);
+
+    assert.equal(result.applied, true);
+    assert.equal(result.damage, 7);
+    assert.equal(result.remainingHealth, 3);
+  });
+
+  it("utilise la défense incluant les protections équipées", async () => {
+    const attacker = fixture.actor(CharacterData, { weaponDamage: 3 });
+
+    const defender = fixture.actor(NPCData, {
+      defense: 12,
+      health: 20,
+    });
+
+    defender.items.contents.push({
+      type: "armor",
+
+      system: {
+        quantity: 1,
+        equipped: true,
+        defenseBonus: 2,
+      },
+    });
+
+    const target = fixture.token(defender);
+
+    const message = fixture.message({
+      attacker,
+      target,
+      total: 18,
+    });
+
+    assert.equal(message.metadata.targetDefense, 14);
+
+    const result = await applyDamageFromAttack(
+      { messageUuid: message.uuid },
+      fixture.player,
+    );
+
+    // 18 - 14 + 3 = 7 dégâts.
+    assert.equal(result.applied, true);
+    assert.equal(result.damage, 7);
+    assert.equal(result.remainingHealth, 13);
+  });
+
+  it("préserve l'idempotence même si la défense change ensuite", async () => {
+    const { request, defender } = scenario();
+
+    const first = await applyDamageFromAttack(request, fixture.player);
+
+    assert.equal(first.applied, true);
+
+    defender.system.baseDefense += 5;
+
+    const second = await applyDamageFromAttack(request, fixture.player);
+
+    assert.deepEqual(second, {
+      applied: false,
+      alreadyApplied: true,
+      damage: 0,
+      remainingHealth: 3,
+    });
+
+    assert.equal(defender.updateCalls.length, 1);
+  });
+
+  it("refuse les anciennes métadonnées sans défense", async () => {
+    const { request, message, defender } = scenario();
+
+    delete message.metadata.targetDefense;
+
+    await assert.rejects(
+      applyDamageFromAttack(request, fixture.player),
+      /Métadonnées d'attaque invalides/,
+    );
+
+    assert.deepEqual(defender.updateCalls, []);
+  });
+
+  for (const invalidDefense of [
+    -1,
+    0.5,
+    "12",
+    null,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+  ]) {
+    it(`refuse une défense enregistrée invalide : ${invalidDefense}`, async () => {
+      const { request, message, defender } = scenario();
+
+      message.metadata.targetDefense = invalidDefense;
+
+      await assert.rejects(
+        applyDamageFromAttack(request, fixture.player),
+        /Métadonnées d'attaque invalides/,
+      );
+
+      assert.deepEqual(defender.updateCalls, []);
+    });
+  }
+
+  it("refuse une défense courante invalide", async () => {
+    const { request, defender } = scenario();
+
+    defender.system.baseDefense = Number.NaN;
+
+    await assert.rejects(
+      applyDamageFromAttack(request, fixture.player),
+      /Défense de la cible invalide/,
+    );
+
+    assert.deepEqual(defender.updateCalls, []);
+  });
+});
