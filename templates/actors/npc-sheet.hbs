@@ -71,10 +71,19 @@
 
       <div class="septaris-defense-details">
 
-      <span class="septaris-defense-detail">
-        {{localize "SEPTARIS.Defense.Base"}} :
-        <strong>{{system.baseDefense}}</strong>
-      </span>
+      <label class="septaris-defense-detail">
+        {{localize "SEPTARIS.Defense.Base"}}
+
+        <input
+          type="number"
+          name="system.baseDefense"
+          value="{{system.baseDefense}}"
+          min="0"
+          step="1"
+          required
+          {{#unless canManageItems}}disabled{{/unless}}
+        />
+      </label>
 
       <span class="septaris-defense-detail">
         {{localize "SEPTARIS.Defense.Protections"}} :
