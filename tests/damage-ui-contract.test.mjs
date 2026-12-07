@@ -11,7 +11,7 @@ describe("Étape 2.2 — affichage des dégâts", () => {
   it("affiche le total des dégâts uniquement dans la branche des attaques", () => {
     assert.match(
       template,
-      /{{#if\s+\(eq rollType ['"]attack['"]\)}}[\s\S]*?Dégâts[\s\S]*?{{damage}}[\s\S]*?{{\/if}}/,
+      /{{#if\s+\(eq rollType ['"]attack['"]\)}}[\s\S]*?SEPTARIS\.Attack\.CalculatedDamage[\s\S]*?{{damage}}[\s\S]*?{{\/if}}/,
     );
   });
 });

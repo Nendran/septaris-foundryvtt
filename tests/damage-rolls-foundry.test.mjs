@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { installAttackRollFixtures } from "./helpers/attack-roll-fixtures.mjs";
 
 // Doubles Foundry minimaux, sur le modèle de attack-rolls-foundry.test.mjs.
 // Chaque fichier node:test est isolé dans son propre processus.
@@ -75,6 +76,7 @@ globalThis.foundry = {
     },
   },
 };
+const attackFixtures = installAttackRollFixtures();
 globalThis.CONST = { CHAT_MESSAGE_STYLES: { OTHER: 0 } };
 globalThis.ChatMessage = {
   getSpeaker: ({ actor }) => ({ alias: actor.name }),
@@ -117,7 +119,9 @@ const { SeptarisRollDialog } = await import(
 );
 const { roll } = await import("../scripts/foundry/rolls/rolls.js");
 
-SeptarisRollDialog.prototype.waitForResult = async () => dialogResult;
+SeptarisRollDialog.prototype.waitForResult = async function () {
+  return attackFixtures.completeResult(dialogResult, this.rollConfig);
+};
 
 function options(overrides = {}) {
   return {
@@ -148,10 +152,6 @@ function createCharacter(name = "PJ", weaponDamage = 0) {
   system.skills = { handtohand: 2 };
   system.featDice = 10;
   system.health = { value: 15, max: 15 };
-  Object.defineProperty(system, "weaponDamage", {
-    get: () => weaponDamage,
-    configurable: true,
-  });
   const actor = {
     name,
     img: "pj.png",
@@ -166,6 +166,7 @@ function createCharacter(name = "PJ", weaponDamage = 0) {
     },
   };
   system.parent = actor;
+  attackFixtures.registerActor(actor, weaponDamage);
   return { actor, system };
 }
 
@@ -176,10 +177,6 @@ function createNPC(name = "PNJ", defense = 12, weaponDamage = 0) {
   system.characteristicsModifiers = { strength: 1, dexterity: 0 };
   system.skills = { handtohand: 1 };
   system.health = { value: 10, max: 10 };
-  Object.defineProperty(system, "weaponDamage", {
-    get: () => weaponDamage,
-    configurable: true,
-  });
   const actor = {
     name,
     img: "pnj.png",
@@ -194,15 +191,13 @@ function createNPC(name = "PNJ", defense = 12, weaponDamage = 0) {
     },
   };
   system.parent = actor;
+  attackFixtures.registerActor(actor, weaponDamage);
   return { actor, system };
 }
 
 function prepare({ targets = [], totals = [], response = options() } = {}) {
   game.user.targets = new Set(
-    targets.map((actor) => ({
-      actor,
-      document: { uuid: `Scene.test.Token.${actor.name}` },
-    })),
+    targets.map((actor) => attackFixtures.target(actor)),
   );
   dice.splice(0, dice.length, ...totals);
   messages.length = 0;

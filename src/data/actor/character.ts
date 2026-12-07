@@ -82,10 +82,6 @@ export class CharacterData extends foundry.abstract.TypeDataModel<
     return this.baseDefense + this.armorDefenseBonus + this.defenseAdjustment;
   }
 
-  get weaponDamage(): number {
-    return 0;
-  }
-
   get speed(): number {
     return calculateSpeed();
   }

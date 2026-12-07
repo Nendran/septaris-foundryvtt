@@ -15,6 +15,10 @@ import {
   isSupportedItemType,
   prepareInventory,
 } from "../foundry/items/inventory.js";
+import {
+  getAvailableWeapons,
+  weaponSelectionToUuid,
+} from "../foundry/items/weapons.js";
 import { roll } from "../foundry/rolls/rolls.js";
 
 import { readItemSystem } from "../rules/item/equipment.js";
@@ -35,6 +39,7 @@ export const ACTOR_ITEM_TEMPLATES = [
   `${SYSTEM_PATH}/templates/actors/parts/actions.hbs`,
   `${SYSTEM_PATH}/templates/actors/parts/item-group.hbs`,
   `${SYSTEM_PATH}/templates/actors/parts/item-row.hbs`,
+  `${SYSTEM_PATH}/templates/actors/parts/attack-list.hbs`,
 ];
 
 abstract class SeptarisActorSheetV2 extends ActorSheetV2<SeptarisActor> {}
@@ -140,6 +145,7 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
 
       canManageItems: this.canManageItems,
       inventorySearch: this.inventorySearch,
+      attackWeapons: getAvailableWeapons(this.document),
 
       inventory: {
         ...inventory,
@@ -223,6 +229,8 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
       ?.addEventListener("click", async (event) => {
         event.preventDefault();
 
+        if (!this.canManageItems) return;
+
         await roll(this.document.system, this.withFeatDie, "attack");
       });
   }
@@ -291,9 +299,22 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
             break;
           }
 
+          case "attack-weapon": {
+            const selection = control.dataset.weaponSelection;
+
+            if (typeof selection !== "string" || selection.trim() === "") {
+              return;
+            }
+
+            await this.attackWithWeapon(weaponSelectionToUuid(selection));
+
+            break;
+          }
+
           case "open":
           case "delete":
-          case "toggle-equipment": {
+          case "toggle-equipment":
+          case "attack-item": {
             const row = control.closest<HTMLElement>("[data-item-id]");
 
             const itemId = row?.dataset.itemId;
@@ -311,6 +332,10 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
 
               case "toggle-equipment":
                 await this.toggleActorItemEquipment(itemId);
+                break;
+
+              case "attack-item":
+                await this.attackWithActorItem(itemId);
                 break;
             }
 
@@ -573,5 +598,23 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
     if (!result.ok) {
       notifyEquipmentFailure(result.reason);
     }
+  }
+
+  private async attackWithWeapon(weaponUuid: string | null): Promise<void> {
+    if (!this.canManageItems) return;
+
+    await roll(this.document.system, this.withFeatDie, "attack", {
+      weaponUuid,
+    });
+  }
+
+  private async attackWithActorItem(itemId: string): Promise<void> {
+    if (!this.canManageItems) return;
+
+    const item = this.getActorItem(itemId);
+
+    if (!item) return;
+
+    await this.attackWithWeapon(item.uuid);
   }
 }

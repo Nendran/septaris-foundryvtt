@@ -185,5 +185,35 @@
   "SEPTARIS.Defense.Adjustment": "Ajustement",
 
   "SEPTARIS.Roll.InvalidDefense": "La défense de la cible est invalide.",
-  "SEPTARIS.Roll.DefenseChanged": "La défense de la cible a changé depuis le jet. Les dégâts n'ont pas été appliqués automatiquement."
+  "SEPTARIS.Roll.DefenseChanged": "La défense de la cible a changé depuis le jet. Les dégâts n'ont pas été appliqués automatiquement.",
+  "SEPTARIS.Attack.Title": "Attaque",
+  "SEPTARIS.Attack.Launch": "Attaquer",
+  "SEPTARIS.Attack.Available": "Attaques disponibles",
+  "SEPTARIS.Attack.Unarmed": "Mains nues",
+  "SEPTARIS.Attack.Weapon": "Arme utilisée",
+  "SEPTARIS.Attack.SelectWeapon": "Sélectionner une arme",
+  "SEPTARIS.Attack.Target": "Cible",
+
+  "SEPTARIS.Attack.Damage": "Dégâts",
+  "SEPTARIS.Attack.WeaponDamage": "Dégâts de l'arme",
+  "SEPTARIS.Attack.DamageBonus": "Bonus de dégâts",
+  "SEPTARIS.Attack.DamageDetails": "Détail des dégâts",
+  "SEPTARIS.Attack.FinalMargin": "Marge finale",
+  "SEPTARIS.Attack.CalculatedDamage": "Dégâts calculés",
+  "SEPTARIS.Attack.NoDamageOnFailure": "L'attaque échoue et n'inflige aucun dégât.",
+
+  "SEPTARIS.Attack.Permission": "Vous ne disposez pas des permissions nécessaires pour faire attaquer cet acteur.",
+  "SEPTARIS.Attack.InvalidAttacker": "L'attaquant n'est plus disponible.",
+  "SEPTARIS.Attack.WeaponUnavailable": "L'arme sélectionnée n'est pas disponible pour cette attaque.",
+  "SEPTARIS.Attack.InvalidDamageBonus": "Le bonus de dégâts doit être un entier signé valide.",
+  "SEPTARIS.Attack.InvalidFeatDie": "Le dé de Prouesse est invalide.",
+  "SEPTARIS.Attack.InvalidDamage": "Le calcul des dégâts est invalide.",
+  "SEPTARIS.Attack.DamageNotApplied": "Aucun dégât n'a été appliqué à la cible.",
+  "SEPTARIS.Attack.ApplicationFailed": "Impossible d'appliquer les dégâts automatiquement.",
+
+  "SEPTARIS.Attack.Refused.targetChanged": "L'acteur du token ciblé a changé depuis le jet. Les dégâts n'ont pas été appliqués.",
+  "SEPTARIS.Attack.Refused.weaponUnavailable": "L'arme utilisée n'est plus disponible. Les dégâts n'ont pas été appliqués.",
+  "SEPTARIS.Attack.Refused.weaponChanged": "L'arme utilisée a changé depuis le jet. Les dégâts n'ont pas été appliqués.",
+  "SEPTARIS.Attack.Refused.featChanged": "Le dé de Prouesse enregistré est incohérent ou a changé. Les dégâts n'ont pas été appliqués.",
+  "SEPTARIS.Attack.Refused.damageMismatch": "Les dégâts recalculés diffèrent des dégâts annoncés. Les dégâts n'ont pas été appliqués."
 }

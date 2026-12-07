@@ -35,6 +35,36 @@
     {{/if}}
   </header>
 
+  {{#if (eq rollType "attack")}}
+
+    <div class="roll-card__weapon">
+
+      {{#if weapon.img}}
+
+        <img
+          src="{{weapon.img}}"
+          alt=""
+          width="36"
+          height="36"
+        />
+
+      {{/if}}
+
+      <div>
+
+        <span class="roll-card__weapon-label">
+          {{localize "SEPTARIS.Attack.Weapon"}}
+        </span>
+
+        <strong>
+          {{weapon.name}}
+        </strong>
+
+      </div>
+
+    </div>
+
+  {{/if}}
 
   {{!-- Modificateurs --}}
   <div class="roll-card__modifiers">
@@ -133,10 +163,6 @@
           <span>Ciblé</span>
           <strong>{{defender.name}}</strong>
         </div>
-        <div class="roll-card__resolution-row">
-          <span>Dégâts</span>
-          <strong>{{damage}}</strong>
-        </div>
       {{/if}}
 
       {{#if featSuccess}}
@@ -144,6 +170,75 @@
           <span>Marge finale</span>
           <strong>{{finalMarginLabel}}</strong>
         </div>
+      {{/if}}
+      {{#if (eq rollType "attack")}}
+
+        <div class="roll-card__damage">
+
+          <div class="roll-card__damage-heading">
+
+            {{localize "SEPTARIS.Attack.DamageDetails"}}
+
+          </div>
+
+          {{#if attackSuccess}}
+
+            <div class="roll-card__resolution-row">
+
+              <span>
+                {{localize "SEPTARIS.Attack.FinalMargin"}}
+              </span>
+
+              <strong>{{finalMarginLabel}}</strong>
+
+            </div>
+
+            <div class="roll-card__resolution-row">
+
+              <span>
+                {{localize "SEPTARIS.Attack.WeaponDamage"}}
+              </span>
+
+              <strong>
+                {{numberFormat weaponDamage sign=true}}
+              </strong>
+
+            </div>
+
+            <div class="roll-card__resolution-row">
+
+              <span>
+                {{localize "SEPTARIS.Attack.DamageBonus"}}
+              </span>
+
+              <strong>
+                {{numberFormat damageBonus sign=true}}
+              </strong>
+
+            </div>
+
+          {{else}}
+
+            <p class="roll-card__damage-failure">
+              {{localize "SEPTARIS.Attack.NoDamageOnFailure"}}
+            </p>
+
+          {{/if}}
+
+          <div class="roll-card__damage-total">
+
+            <span>
+              {{localize "SEPTARIS.Attack.CalculatedDamage"}}
+            </span>
+
+            <strong class="roll-card__damage-value">
+              {{damage}}
+            </strong>
+
+          </div>
+
+        </div>
+
       {{/if}}
 
     </section>

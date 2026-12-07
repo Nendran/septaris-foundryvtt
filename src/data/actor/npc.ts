@@ -56,10 +56,6 @@ export class NPCData extends foundry.abstract.TypeDataModel<
     return calculateSpeed();
   }
 
-  get weaponDamage(): number {
-    return 0;
-  }
-
   get armorDefenseBonus(): number {
     return calculateArmorDefenseBonus(this.parent?.items?.contents ?? []);
   }

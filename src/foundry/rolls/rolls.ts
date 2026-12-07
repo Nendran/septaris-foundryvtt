@@ -2,54 +2,165 @@ import type { Token } from "@client/canvas/placeables/_module.mjs";
 import { CharacterData } from "../../data/actor/character.js";
 import { NPCData } from "../../data/actor/npc.js";
 import { calculateDamage } from "../../rules/conflit/damage.js";
+import {
+  isValidDamageBonus,
+  isValidWeaponDamage,
+} from "../../rules/item/weapon.js";
 import { calculateCharacteristicSkillBonus } from "../../rules/resolution/modifiers.js";
 import { resolveAction } from "../../rules/resolution/resolution.js";
+import type { AttackDialogConfig } from "../../sheets/dialogs/roll-dialog.js";
 import {
   type RollDialogResult,
   SeptarisRollDialog,
 } from "../../sheets/dialogs/roll-dialog.js";
+import {
+  type AttackFeatDie,
+  type AttackMetadata,
+  isAttackFeatDie,
+} from "../combat/attack-metadata.js";
+import {
+  getAvailableWeapons,
+  getInitialWeaponSelection,
+  resolveAttackWeapon,
+  type WeaponOption,
+  weaponSelectionToUuid,
+} from "../items/weapons.js";
 import { requestDamageApplication } from "../network/damage-requests.js";
 import { getRollMessageModeLabel } from "./chat-message-modes.js";
 import { buildFormula } from "./roll-formula.js";
 
 export type RollType = "default" | "attack";
 
+export interface AttackRollOptions {
+  weaponUuid?: string | null;
+}
+
 export const roll = async (
   character: CharacterData | NPCData,
   withFeatDie: boolean = true,
   type: RollType = "default",
+  attackOptions: AttackRollOptions = {},
 ) => {
-  const dialog = new SeptarisRollDialog({
-    characteristics: character.characteristicsModifiers,
-    skills: character.skills,
-    withFeatDie,
-    type,
-  });
-  const targets: Token[] = Array.from(game.user.targets);
+  let actor = character.parent;
+
+  let currentSystem = character;
+
+  let attackConfig: AttackDialogConfig | undefined;
+
+  let targetTokenUuid: string | undefined;
+  let targetActorUuid: string | undefined;
+
+  let defender: foundry.documents.Actor | null = null;
+
+  let weapon: WeaponOption | null = null;
+
+  // ------------------------------------------------
+  // Préparation de l'attaque
+  // ------------------------------------------------
+
   if (type === "attack") {
-    if (targets.length === 0) {
-      ui.notifications.error("SEPTARIS.Roll.NoTarget", { localize: true });
+    if (!game.user.isGM && !actor.isOwner) {
+      ui.notifications.error("SEPTARIS.Attack.Permission", { localize: true });
+
       return;
     }
+
+    const targets: Token[] = Array.from(game.user.targets);
+
+    if (targets.length === 0) {
+      ui.notifications.error("SEPTARIS.Roll.NoTarget", { localize: true });
+
+      return;
+    }
+
     if (targets.length > 1) {
       ui.notifications.error("SEPTARIS.Roll.TooManyTargets", {
         localize: true,
       });
+
       return;
     }
 
-    for (const target of targets) {
-      if (
-        !(target.actor?.system instanceof CharacterData) &&
-        !(target.actor?.system instanceof NPCData)
-      ) {
-        ui.notifications.error("SEPTARIS.Roll.InvalidTargets", {
+    const target = targets[0];
+
+    const targetSystem = target.actor?.system;
+
+    if (
+      !target.actor ||
+      (!(targetSystem instanceof CharacterData) &&
+        !(targetSystem instanceof NPCData))
+    ) {
+      ui.notifications.error("SEPTARIS.Roll.InvalidTargets", {
+        localize: true,
+      });
+
+      return;
+    }
+
+    if (!isValidWeaponDamage(targetSystem.defense)) {
+      ui.notifications.error("SEPTARIS.Roll.InvalidDefense", {
+        localize: true,
+      });
+
+      return;
+    }
+
+    targetTokenUuid = target.document.uuid;
+    targetActorUuid = target.actor.uuid;
+
+    const weapons = getAvailableWeapons(actor);
+
+    const weaponLocked = attackOptions.weaponUuid !== undefined;
+
+    let selectedWeapon = getInitialWeaponSelection(weapons);
+
+    let lockedWeaponName = "";
+
+    if (weaponLocked) {
+      const lockedWeapon = resolveAttackWeapon(
+        actor,
+        attackOptions.weaponUuid ?? null,
+      );
+
+      if (!lockedWeapon) {
+        ui.notifications.error("SEPTARIS.Attack.WeaponUnavailable", {
           localize: true,
         });
+
         return;
       }
+
+      selectedWeapon = lockedWeapon.selection;
+
+      lockedWeaponName = `${lockedWeapon.name} (+${lockedWeapon.damage})`;
     }
+
+    attackConfig = {
+      targetName: target.actor.name,
+      targetDefense: targetSystem.defense,
+
+      weapons,
+
+      selectedWeapon,
+      weaponLocked,
+      lockedWeaponName,
+    };
   }
+
+  // ------------------------------------------------
+  // Dialogue de résolution
+  // ------------------------------------------------
+
+  const dialog = new SeptarisRollDialog({
+    characteristics: currentSystem.characteristicsModifiers,
+
+    skills: currentSystem.skills,
+
+    withFeatDie,
+
+    type,
+    attack: attackConfig,
+  });
 
   const rollOptions = await dialog.waitForResult();
 
@@ -59,8 +170,57 @@ export const roll = async (
 
   let difficulty = rollOptions.difficulty;
 
+  let damageBonus = 0;
+
+  // ------------------------------------------------
+  // Revalidation après le dialogue
+  // ------------------------------------------------
+
   if (type === "attack") {
-    const defenderSystem = targets[0]?.actor?.system;
+    const currentActor = await foundry.utils.fromUuid(actor.uuid);
+
+    if (
+      !(currentActor instanceof foundry.documents.Actor) ||
+      (!(currentActor.system instanceof CharacterData) &&
+        !(currentActor.system instanceof NPCData))
+    ) {
+      ui.notifications.error("SEPTARIS.Attack.InvalidAttacker", {
+        localize: true,
+      });
+
+      return;
+    }
+
+    if (!game.user.isGM && !currentActor.isOwner) {
+      ui.notifications.error("SEPTARIS.Attack.Permission", { localize: true });
+
+      return;
+    }
+
+    actor = currentActor as typeof actor;
+    currentSystem = currentActor.system;
+
+    if (!targetTokenUuid || !targetActorUuid) {
+      return;
+    }
+
+    const targetDocument = await foundry.utils.fromUuid(targetTokenUuid);
+
+    if (
+      !(targetDocument instanceof foundry.documents.TokenDocument) ||
+      !targetDocument.actor ||
+      targetDocument.actor.uuid !== targetActorUuid
+    ) {
+      ui.notifications.error("SEPTARIS.Roll.InvalidTargets", {
+        localize: true,
+      });
+
+      return;
+    }
+
+    defender = targetDocument.actor;
+
+    const defenderSystem = defender.system;
 
     if (
       !(defenderSystem instanceof CharacterData) &&
@@ -75,23 +235,86 @@ export const roll = async (
 
     difficulty = defenderSystem.defense;
 
-    if (!Number.isSafeInteger(difficulty) || difficulty < 0) {
+    if (!isValidWeaponDamage(difficulty)) {
       ui.notifications.error("SEPTARIS.Roll.InvalidDefense", {
         localize: true,
       });
 
       return;
     }
+
+    const selection = rollOptions.weaponSelection;
+
+    // Une sélection vide ne représente pas
+    // une attaque à mains nues.
+    if (typeof selection !== "string" || selection.trim() === "") {
+      ui.notifications.error("SEPTARIS.Attack.SelectWeapon", {
+        localize: true,
+      });
+
+      return;
+    }
+
+    // Une arme verrouillée ne peut pas être remplacée
+    // en modifiant les données du formulaire.
+    if (
+      attackConfig?.weaponLocked &&
+      selection !== attackConfig.selectedWeapon
+    ) {
+      ui.notifications.error("SEPTARIS.Attack.WeaponUnavailable", {
+        localize: true,
+      });
+
+      return;
+    }
+
+    const selectedUuid = weaponSelectionToUuid(selection);
+
+    // L'arme doit également figurer parmi les choix
+    // présentés lors de l'ouverture du dialogue.
+    if (
+      !attackConfig?.weapons.some((option) => option.selection === selection)
+    ) {
+      ui.notifications.error("SEPTARIS.Attack.WeaponUnavailable", {
+        localize: true,
+      });
+
+      return;
+    }
+
+    weapon = resolveAttackWeapon(actor, selectedUuid);
+
+    if (!weapon) {
+      ui.notifications.error("SEPTARIS.Attack.WeaponUnavailable", {
+        localize: true,
+      });
+
+      return;
+    }
+
+    if (!isValidDamageBonus(rollOptions.damageBonus)) {
+      ui.notifications.error("SEPTARIS.Attack.InvalidDamageBonus", {
+        localize: true,
+      });
+
+      return;
+    }
+
+    damageBonus = rollOptions.damageBonus;
   }
+
+  // ------------------------------------------------
+  // Modificateurs du jet
+  // ------------------------------------------------
 
   const messageMode = rollOptions.messageMode;
 
   const characteristicValue = Reflect.get(
-    character.characteristicsModifiers,
+    currentSystem.characteristicsModifiers,
     rollOptions.characteristic,
   );
 
-  const proficiencyValue = Reflect.get(character.skills, rollOptions.skill);
+  const proficiencyValue = Reflect.get(currentSystem.skills, rollOptions.skill);
 
   const characteristicModifier =
     typeof characteristicValue === "number" ? characteristicValue : 0;
@@ -111,74 +334,160 @@ export const roll = async (
     characteristicSkillBonus,
   );
 
-  const flavor = buildRollFlavor(rollOptions, character);
+  const flavor = buildRollFlavor(rollOptions, currentSystem);
 
-  // Jet principal
-  const roll = await new Roll(formula, getRollData()).evaluate();
+  // ------------------------------------------------
+  // Capture du dé de Prouesse
+  // ------------------------------------------------
 
-  let featRoll: Roll | undefined;
-  let featSuccess: boolean | undefined;
-  if (withFeatDie && "featDice" in character) {
-    // Dé de prouesse
-    featRoll = await new Roll(
-      `1d${character.featDice}`,
-      getRollData(),
-    ).evaluate();
+  let featDie: AttackFeatDie | null = null;
 
-    featSuccess = Number(featRoll.total) === character.featDice;
+  if (withFeatDie && currentSystem instanceof CharacterData) {
+    if (!isAttackFeatDie(currentSystem.featDice)) {
+      ui.notifications.error("SEPTARIS.Attack.InvalidFeatDie", {
+        localize: true,
+      });
+
+      return;
+    }
+
+    featDie = currentSystem.featDice;
   }
 
+  // ------------------------------------------------
+  // Jets de dés
+  // ------------------------------------------------
+
+  const mainRoll = await new Roll(formula, getRollData()).evaluate();
+
+  let featRoll: Roll | undefined;
+
+  let featSuccess: boolean | undefined;
+
+  if (featDie !== null) {
+    featRoll = await new Roll(`1d${featDie}`, getRollData()).evaluate();
+
+    featSuccess = Number(featRoll.total) === featDie;
+  }
+
+  // ------------------------------------------------
+  // Résolution
+  // ------------------------------------------------
+
   const result = resolveAction({
-    total: roll.total,
+    total: mainRoll.total,
     target: difficulty,
     featSuccess: featSuccess ?? false,
   });
 
-  let damage: number = 0;
+  let damage = 0;
 
-  if (type === "attack" && result.finalMargin >= 0) {
-    const defender = targets[0].actor;
-    const system = defender?.system;
-
+  if (type === "attack" && weapon) {
     if (
-      defender === null ||
-      system === null ||
-      !(system instanceof CharacterData || system instanceof NPCData)
+      !Number.isSafeInteger(mainRoll.total) ||
+      !Number.isSafeInteger(result.finalMargin)
     ) {
-      throw new Error(`Septaris | Unvailable target`);
+      ui.notifications.error("SEPTARIS.Attack.InvalidDamage", {
+        localize: true,
+      });
+
+      return;
     }
-    damage = calculateDamage(result.finalMargin, character.weaponDamage);
+
+    if (result.success) {
+      damage = calculateDamage(result.finalMargin, weapon.damage, damageBonus);
+    }
+
+    if (!isValidWeaponDamage(damage)) {
+      ui.notifications.error("SEPTARIS.Attack.InvalidDamage", {
+        localize: true,
+      });
+
+      return;
+    }
   }
 
+  // ------------------------------------------------
+  // Métadonnées de l'attaque
+  // ------------------------------------------------
+
+  let attackMetadata: AttackMetadata | null = null;
+
+  if (type === "attack" && weapon && targetTokenUuid && targetActorUuid) {
+    attackMetadata = {
+      kind: "attack",
+
+      attackerUuid: actor.uuid,
+      targetTokenUuid,
+      targetActorUuid,
+
+      targetDefense: difficulty,
+
+      weaponUuid: weapon.weaponUuid,
+      weaponType: weapon.weaponType,
+      weaponDamage: weapon.damage,
+
+      damageBonus,
+
+      featDie,
+
+      expectedDamage: damage,
+    };
+  }
+
+  // ------------------------------------------------
+  // Carte de chat
+  // ------------------------------------------------
+
   const templateData = {
-    actorName: character.parent.name,
-    actorImg: character.parent.img,
+    actorName: actor.name,
+    actorImg: actor.img,
+
     characteristic: rollOptions.characteristic,
     skill: rollOptions.skill,
+
     modifier: characteristicSkillBonus,
     narration: rollOptions.narration,
     bonus: rollOptions.bonus,
+
     modeLabel: rollOptions.mode,
     modeClass: `roll-card__mode--${rollOptions.mode}`,
-    roll,
+
+    roll: mainRoll,
+
     withFeatDie,
     featRoll,
-    featDie: "featDice" in character ? character.featDice : undefined,
+    featDie: featDie ?? undefined,
     featSuccess,
+
     hasDifficulty: true,
-    difficulty: difficulty,
+    difficulty,
+
     marginLabel: result.margin,
     finalMarginLabel: result.finalMargin,
+
     outcomeLabel: game.i18n.localize(`SEPTARIS.Resolution.${result.outcome}`),
+
     outcomeDetail: featSuccess
       ? game.i18n.localize("SEPTARIS.Roll.FeatSuccess")
       : null,
+
     outcomeClass: `roll-card__outcome--${
       result.success ? "success" : "failure"
     }`,
-    formula: roll.formula,
+
+    formula: mainRoll.formula,
+
     rollType: type,
-    defender: type === "attack" ? targets[0].actor : "",
+
+    defender: type === "attack" ? defender : "",
+
+    weapon,
+    weaponDamage: weapon?.damage ?? 0,
+    damageBonus,
+
+    attackSuccess: result.success,
+
     damage,
   };
 
@@ -187,7 +496,7 @@ export const roll = async (
     templateData,
   );
 
-  const rolls = [JSON.stringify(roll.toJSON())];
+  const rolls = [JSON.stringify(mainRoll.toJSON())];
 
   if (featRoll) {
     rolls.push(JSON.stringify(featRoll.toJSON()));
@@ -195,31 +504,34 @@ export const roll = async (
 
   const chatData = {
     author: game.user.id,
+
     speaker: ChatMessage.getSpeaker({
-      actor: character.parent,
+      actor,
+      token: actor.token ?? undefined,
     }),
+
     flavor,
     content,
     rolls,
+
     style: CONST.CHAT_MESSAGE_STYLES.OTHER,
-    flags:
-      type === "attack" && targets[0]?.document
-        ? {
-            septaris: {
-              attack: {
-                kind: "attack",
-                attackerUuid: character.parent.uuid,
-                targetTokenUuid: targets[0].document.uuid,
-                targetDefense: difficulty,
-              },
-            },
-          }
-        : {},
+
+    flags: attackMetadata
+      ? {
+          septaris: {
+            attack: attackMetadata,
+          },
+        }
+      : {},
   };
 
   ChatMessage.applyMode(chatData, messageMode);
 
   const message = await ChatMessage.create(chatData);
+
+  // ------------------------------------------------
+  // Application automatique des dégâts
+  // ------------------------------------------------
 
   if (type === "attack" && damage > 0) {
     try {
@@ -229,24 +541,29 @@ export const roll = async (
 
       const application = await requestDamageApplication(message.uuid);
 
-      if (application.reason === "defenseChanged") {
-        ui.notifications.warn("SEPTARIS.Roll.DefenseChanged", {
+      if (application.reason) {
+        const key =
+          application.reason === "defenseChanged"
+            ? "SEPTARIS.Roll.DefenseChanged"
+            : `SEPTARIS.Attack.Refused.${application.reason}`;
+
+        ui.notifications.warn(key, { localize: true });
+      } else if (!application.applied && !application.alreadyApplied) {
+        ui.notifications.warn("SEPTARIS.Attack.DamageNotApplied", {
           localize: true,
         });
-      } else if (!application.applied && !application.alreadyApplied) {
-        ui.notifications.warn("SEPTARIS | Aucun dégât appliqué à la cible.");
       }
     } catch (error) {
       console.error("SEPTARIS | Erreur d'application des dégâts :", error);
 
-      ui.notifications.error(
-        "SEPTARIS | Impossible d'appliquer les dégâts automatiquement.",
-      );
+      ui.notifications.error("SEPTARIS.Attack.ApplicationFailed", {
+        localize: true,
+      });
     }
   }
 
   return {
-    roll,
+    roll: mainRoll,
     featRoll,
   };
 };

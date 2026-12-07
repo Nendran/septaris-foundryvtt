@@ -6,6 +6,7 @@ import {
   WeaponTypes,
 } from "../../data/item/types.js";
 import { getEquipmentState } from "../../rules/item/equipment.js";
+import { isWeaponAvailable } from "../../rules/item/weapon.js";
 
 export interface InventoryItemSource {
   id: string;
@@ -43,6 +44,7 @@ export interface InventoryItemRow {
   details: ItemDetail[];
   canToggleEquipment: boolean;
   equipmentBlocked: boolean;
+  canAttack: boolean;
 }
 
 export interface ItemGroup extends ItemGroupDefinition {
@@ -284,6 +286,7 @@ function prepareItemRow(
     totalWeight: quantity * weight,
 
     ...equipmentState,
+    canAttack: isWeaponAvailable(item),
 
     details: prepareDetails(item),
   };

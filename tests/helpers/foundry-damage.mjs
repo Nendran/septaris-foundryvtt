@@ -4,6 +4,7 @@
  * node --test isole chaque fichier .test.mjs dans son propre processus.
  */
 import assert from "node:assert/strict";
+import { createMockWeapon } from "./attack-roll-fixtures.mjs";
 
 export class MockUser {
   constructor(id, isGM = false) {
@@ -62,17 +63,12 @@ export class MockTokenDocument {
 }
 
 export class MockChatMessage {
-  constructor(uuid, { author, attacker, target, rolls, metadata } = {}) {
+  constructor(uuid, { author, attacker, rolls, metadata } = {}) {
     this.uuid = uuid;
     this.author = author;
     this.speakerActor = attacker;
     this.rolls = rolls ?? [{ total: 16 }];
-    this.metadata = metadata ?? {
-      kind: "attack",
-      attackerUuid: attacker?.uuid,
-      targetTokenUuid: target?.uuid,
-      targetDefense: target?.actor?.system.defense,
-    };
+    this.metadata = metadata;
   }
 
   getFlag(scope, key) {
@@ -110,6 +106,9 @@ export function installDamageFoundry() {
       get: (id) => users.get(id),
       activeGM: gm,
     },
+    i18n: {
+      localize: (key) => key,
+    },
   };
   globalThis.CONFIG = { queries: {} };
 
@@ -120,19 +119,31 @@ export function installDamageFoundry() {
 
   function actor(Model, options = {}) {
     const system = new Model();
-    // Défense d'un PJ : 8 + mod. DEX (+2) + mod. CON (+1) = 11.
-    system.characteristics = { dexterity: 14, constitution: 12 };
+
+    system.characteristics = {
+      dexterity: 14,
+      constitution: 12,
+    };
+
     system.defenseAdjustment = 0;
 
     if (Model.name === "NPCData") {
       system.baseDefense = options.defense ?? 12;
     }
+
     system.featDice = 10;
-    Object.defineProperty(system, "weaponDamage", {
-      get: () => options.weaponDamage ?? 3,
-      configurable: true,
-    });
-    return add(new MockActor(`Actor.test${++documentIndex}`, system, options));
+
+    const document = add(
+      new MockActor(`Actor.test${++documentIndex}`, system, options),
+    );
+
+    const weaponDamage = options.weaponDamage ?? 3;
+
+    if (weaponDamage > 0) {
+      document.items.contents.push(createMockWeapon(document, weaponDamage));
+    }
+
+    return document;
   }
 
   function token(defender, uuid = `Scene.test.Token.token${++documentIndex}`) {
@@ -145,20 +156,81 @@ export function installDamageFoundry() {
     author = player,
     total = 16,
     feat = null,
+    damageBonus = 0,
     rolls,
     metadata,
   } = {}) {
+    const featDie =
+      attacker.system.constructor.name === "CharacterData" && feat !== null
+        ? attacker.system.featDice
+        : null;
+
+    const weapon = attacker.items.contents.find(
+      (item) => item.type === "weapon",
+    );
+
+    const weaponDamage = weapon?.system.damage ?? 0;
+
+    const targetDefense = target.actor.system.defense;
+
+    // Valeurs attendues calculées indépendamment
+    // du moteur testé.
+    const margin = total - targetDefense;
+
+    const featSuccess = featDie !== null && feat === featDie;
+
+    const finalMargin = featSuccess ? Math.max(0, margin * 2) : margin;
+
+    const expectedDamage =
+      finalMargin >= 0
+        ? Math.max(0, finalMargin + weaponDamage + damageBonus)
+        : 0;
+
     const serializedRolls = rolls ?? [
-      JSON.stringify({ total }),
-      ...(feat === null ? [] : [JSON.stringify({ total: feat })]),
+      JSON.stringify({
+        total,
+        formula: "1d20",
+      }),
+
+      ...(feat === null
+        ? []
+        : [
+            JSON.stringify({
+              total: feat,
+              formula: `1d${attacker.system.featDice}`,
+            }),
+          ]),
     ];
+
+    const attackMetadata = metadata ?? {
+      kind: "attack",
+
+      attackerUuid: attacker.uuid,
+      targetTokenUuid: target.uuid,
+      targetActorUuid: target.actor.uuid,
+
+      targetDefense,
+
+      weaponUuid: weapon?.uuid ?? null,
+
+      weaponType: weapon?.system.weaponType ?? null,
+
+      weaponDamage,
+      damageBonus,
+
+      featDie,
+
+      expectedDamage,
+    };
+
     return add(
       new MockChatMessage(`ChatMessage.test${++documentIndex}`, {
         author,
         attacker,
-        target,
+
         rolls: serializedRolls,
-        metadata,
+
+        metadata: attackMetadata,
       }),
     );
   }

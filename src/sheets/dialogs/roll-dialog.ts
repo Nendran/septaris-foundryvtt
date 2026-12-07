@@ -6,6 +6,7 @@ import type { HandlebarsRenderOptions } from "@client/applications/api/_module.m
 import type FormDataExtended from "@client/applications/ux/form-data-extended.mjs";
 import type { ChatMessageMode } from "@client/config.mjs";
 import { SYSTEM_PATH } from "../../foundry/constants.js";
+import type { WeaponOption } from "../../foundry/items/weapons.js";
 import { localizeLabel } from "../../foundry/localisation.js";
 import {
   getDefaultRollMessageMode,
@@ -15,12 +16,24 @@ import {
 import type { RollType } from "../../foundry/rolls/rolls.js";
 import { ROLL_MODES, type RollMode } from "../../rules/resolution/types.js";
 
+export interface AttackDialogConfig {
+  targetName: string;
+  targetDefense: number;
+
+  weapons: WeaponOption[];
+
+  selectedWeapon: string;
+  weaponLocked: boolean;
+  lockedWeaponName: string;
+}
+
 interface RollDialogConfig {
   title: string;
   skills: Record<string, number>;
   characteristics: Record<string, number>;
   withFeatDie: boolean;
   type: RollType;
+  attack?: AttackDialogConfig;
 }
 
 export interface RollDialogResult {
@@ -30,6 +43,8 @@ export interface RollDialogResult {
   bonus: number;
   difficulty: number;
   mode: RollMode;
+  weaponSelection: string;
+  damageBonus: number;
 
   messageMode: ChatMessageMode;
 }
@@ -53,6 +68,22 @@ function asNumber(value: unknown, fallback = 0): number {
   const parsed = Number(value);
 
   return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function readDamageBonus(value: unknown): number {
+  if (value === undefined || value === null) {
+    return 0;
+  }
+
+  if (typeof value === "number") {
+    return value;
+  }
+
+  if (typeof value === "string" && value.trim() !== "") {
+    return Number(value);
+  }
+
+  return Number.NaN;
 }
 
 function asRollMode(value: unknown): RollMode {
@@ -106,10 +137,12 @@ export class SeptarisRollDialog extends HandlebarsApplicationMixin(
   constructor(
     {
       title = localizeLabel("SEPTARIS.Interface.RollOptions"),
+
       characteristics = {},
       skills = {},
       withFeatDie = true,
       type = "default",
+      attack,
     }: Partial<RollDialogConfig> = {},
     options = {},
   ) {
@@ -121,6 +154,7 @@ export class SeptarisRollDialog extends HandlebarsApplicationMixin(
       characteristics,
       withFeatDie,
       type,
+      attack,
     };
   }
 
@@ -186,6 +220,8 @@ export class SeptarisRollDialog extends HandlebarsApplicationMixin(
         getDefaultRollMessageMode(),
       ),
       difficulty: asNumber(data.difficulty, 10),
+      weaponSelection: asString(data.weaponSelection),
+      damageBonus: readDamageBonus(data.damageBonus),
     };
 
     // biome-ignore lint/complexity/noThisInStatic: Foundry ApplicationV2 binds `this` to the application instance.

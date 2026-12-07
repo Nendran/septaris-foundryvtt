@@ -1,4 +1,92 @@
 <div class="septaris roll-dialog">
+
+  {{#if (eq rollConfig.type "attack")}}
+
+    <fieldset class="roll-attack-options">
+
+      <legend>
+        {{localize "SEPTARIS.Attack.Title"}}
+      </legend>
+
+      <div class="roll-attack-target">
+
+        <div class="roll-attack-target-detail">
+          <span>
+            {{localize "SEPTARIS.Attack.Target"}}
+          </span>
+
+          <strong>
+            {{rollConfig.attack.targetName}}
+          </strong>
+        </div>
+
+        <div class="roll-attack-target-detail">
+          <span>
+            {{localize "SEPTARIS.Defense.Total"}}
+          </span>
+
+          <strong>
+            {{rollConfig.attack.targetDefense}}
+          </strong>
+        </div>
+
+      </div>
+
+      <label class="roll-attack-weapon">
+
+        <span>
+          {{localize "SEPTARIS.Attack.Weapon"}}
+        </span>
+
+        {{#if rollConfig.attack.weaponLocked}}
+
+          <input
+            type="hidden"
+            name="weaponSelection"
+            value="{{rollConfig.attack.selectedWeapon}}"
+          />
+
+          <span class="roll-locked-weapon">
+            <i class="fa-solid fa-lock" aria-hidden="true"></i>
+
+            {{rollConfig.attack.lockedWeaponName}}
+          </span>
+
+        {{else}}
+
+          <select
+            name="weaponSelection"
+            required
+          >
+
+            <option
+              value=""
+              disabled
+              {{#unless rollConfig.attack.selectedWeapon}}selected{{/unless}}
+            >
+              {{localize "SEPTARIS.Attack.SelectWeapon"}}
+            </option>
+
+            {{#each rollConfig.attack.weapons}}
+
+              <option
+                value="{{selection}}"
+                {{#if (eq selection ../rollConfig.attack.selectedWeapon)}}selected{{/if}}
+              >
+                {{name}} (+{{damage}})
+              </option>
+
+            {{/each}}
+
+          </select>
+
+        {{/if}}
+
+      </label>
+
+    </fieldset>
+
+  {{/if}}
       
   <fieldset class="form-group radio-group">
     <legend>{{localize "SEPTARIS.Sheet.Characteristics"}}</legend>
@@ -81,6 +169,35 @@
       </label>
     </div>
   </fieldset>
+
+  {{#if (eq rollConfig.type "attack")}}
+
+    <fieldset class="roll-damage-options">
+
+      <legend>
+        {{localize "SEPTARIS.Attack.Damage"}}
+      </legend>
+
+      <label class="roll-damage-bonus">
+
+        <span>
+          {{localize "SEPTARIS.Attack.DamageBonus"}}
+        </span>
+
+        <input
+          type="number"
+          name="damageBonus"
+          value="0"
+          step="1"
+          required
+        />
+
+      </label>
+
+    </fieldset>
+
+  {{/if}}
+
 
   <fieldset class="form-group radio-group">
     <legend>{{localize "SEPTARIS.Interface.RollMode"}}</legend>

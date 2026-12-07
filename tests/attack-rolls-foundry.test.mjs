@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { installAttackRollFixtures } from "./helpers/attack-roll-fixtures.mjs";
 
 // Doubles minimaux de Foundry. Chaque fichier .test.mjs est isolé par node --test.
 const notifications = [];
@@ -79,6 +80,8 @@ globalThis.foundry = {
   },
 };
 
+const attackFixtures = installAttackRollFixtures();
+
 globalThis.CONST = { CHAT_MESSAGE_STYLES: { OTHER: 0 } };
 
 globalThis.ChatMessage = {
@@ -125,7 +128,8 @@ const { roll } = await import("../scripts/foundry/rolls/rolls.js");
 
 SeptarisRollDialog.prototype.waitForResult = async function () {
   openedDialogs.push(this.rollConfig);
-  return dialogResult;
+
+  return attackFixtures.completeResult(dialogResult, this.rollConfig);
 };
 
 function options(overrides = {}) {
@@ -172,6 +176,7 @@ function createPJ(name = "Aventurier", stats = {}) {
     },
   };
   system.parent = actor;
+  attackFixtures.registerActor(actor);
   return { actor, system };
 }
 
@@ -196,15 +201,12 @@ function createPNJ(name = "Gobelin", defense = 14) {
     },
   };
   system.parent = actor;
+  attackFixtures.registerActor(actor);
   return { actor, system };
 }
 
 function target(actor) {
-  return {
-    id: `token-${actor?.name ?? "empty"}`,
-    actor,
-    document: { uuid: `Scene.test.Token.${actor?.name ?? "empty"}` },
-  };
+  return attackFixtures.target(actor);
 }
 
 function prepare({ targets = [], totals = [], response = options() } = {}) {

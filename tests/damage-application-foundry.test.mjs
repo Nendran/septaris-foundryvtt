@@ -111,15 +111,25 @@ describe("Étape 2.3 — application autorisée des dégâts", () => {
     assert.equal(defender.system.health.value, 7);
   });
 
-  it("n'attribue pas de Prouesse à un attaquant PNJ", async () => {
-    const { request } = scenario({
+  it("refuse un dé de Prouesse enregistré pour un PNJ", async () => {
+    const { request, defender } = scenario({
       attackerModel: NPCData,
       total: 16,
       feat: 10,
       author: fixture.gm,
     });
+
     const result = await applyDamageFromAttack(request, fixture.gm);
-    assert.equal(result.damage, 7);
+
+    assert.deepEqual(result, {
+      applied: false,
+      alreadyApplied: false,
+      damage: 0,
+      remainingHealth: 10,
+      reason: "featChanged",
+    });
+
+    assert.deepEqual(defender.updateCalls, []);
   });
 
   it("ne réapplique jamais deux fois le même message", async () => {

@@ -179,6 +179,16 @@
   font-weight: 600;
   cursor: pointer;
   overflow-wrap: anywhere;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  width: auto;
+  min-height: 0;
+  height: auto;
+  text-align: left;
+  justify-content: flex-start;
 }
 
 .septaris-actor-items .actor-item-details {
@@ -305,6 +315,62 @@
 }
 
 .septaris-actor-items .actor-item-equipment-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   Available attacks
+   ========================================= */
+
+.septaris-actor-items .actor-attack-list {
+  border: 1px solid var(--color-border-light-2, #8885);
+
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.septaris-actor-items .actor-attack-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 8px;
+  padding: 8px 10px;
+
+  background: rgba(128, 128, 128, 0.1);
+
+  font-weight: 600;
+}
+
+.septaris-actor-items .actor-attack-count {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.septaris-actor-items .actor-attack-row {
+  padding: 8px 10px;
+}
+
+.septaris-actor-items .actor-attack-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 6px;
+  width: auto;
+  min-height: 28px;
+  padding: 4px 10px;
+
+  cursor: pointer;
+}
+
+.septaris-actor-items .actor-item-attack-button {
+  cursor: pointer;
+}
+
+.septaris-actor-items .actor-attack-button:disabled,
+.septaris-actor-items .actor-item-attack-button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }

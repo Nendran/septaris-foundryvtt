@@ -1,5 +1,7 @@
 <section class="actor-items-panel">
 
+  {{> "systems/septaris/templates/actors/parts/attack-list.hbs"}}
+
   {{#each inventory.actionGroups as |group|}}
 
     {{> "systems/septaris/templates/actors/parts/item-group.hbs"

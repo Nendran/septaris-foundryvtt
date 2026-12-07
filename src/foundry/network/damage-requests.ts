@@ -1,3 +1,4 @@
+import { isAttackRefusalReason } from "../combat/attack-metadata.js";
 import {
   applyDamageFromAttack,
   type DamageRequest,
@@ -19,6 +20,46 @@ function isDamageRequest(value: unknown): value is DamageRequest {
     value !== null &&
     typeof (value as Record<string, unknown>).messageUuid === "string"
   );
+}
+
+function isDamageResult(value: unknown): value is DamageResult {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  const data = value as Record<string, unknown>;
+
+  if (
+    typeof data.applied !== "boolean" ||
+    typeof data.alreadyApplied !== "boolean" ||
+    typeof data.damage !== "number" ||
+    !Number.isSafeInteger(data.damage) ||
+    data.damage < 0 ||
+    typeof data.remainingHealth !== "number" ||
+    !Number.isSafeInteger(data.remainingHealth) ||
+    data.remainingHealth < 0
+  ) {
+    return false;
+  }
+
+  if (data.applied && data.alreadyApplied) {
+    return false;
+  }
+
+  if (data.applied ? data.damage === 0 : data.damage !== 0) {
+    return false;
+  }
+
+  if (data.reason !== undefined) {
+    return (
+      isAttackRefusalReason(data.reason) &&
+      !data.applied &&
+      !data.alreadyApplied &&
+      data.damage === 0
+    );
+  }
+
+  return true;
 }
 
 /**
@@ -123,16 +164,11 @@ export async function requestDamageApplication(
       timeout: QUERY_TIMEOUT,
     });
 
-    if (
-      typeof response !== "object" ||
-      response === null ||
-      typeof (response as DamageResult).applied !== "boolean" ||
-      typeof (response as DamageResult).remainingHealth !== "number"
-    ) {
+    if (!isDamageResult(response)) {
       throw new Error("SEPTARIS | Réponse du MJ invalide");
     }
 
-    return response as DamageResult;
+    return response;
   } catch (error) {
     console.error("SEPTARIS | Application des dégâts :", error);
 

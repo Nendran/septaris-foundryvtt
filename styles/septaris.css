@@ -192,3 +192,61 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+/* =========================================
+   Attack dialog
+   ========================================= */
+
+.septaris.roll-dialog .roll-attack-options,
+.septaris.roll-dialog .roll-damage-options {
+  display: flex;
+  flex-direction: column;
+
+  gap: 10px;
+  padding: 10px;
+}
+
+.septaris.roll-dialog .roll-attack-target {
+  display: flex;
+  justify-content: space-between;
+
+  gap: 12px;
+}
+
+.septaris.roll-dialog .roll-attack-target-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.septaris.roll-dialog .roll-attack-weapon {
+  display: flex;
+  flex-direction: column;
+
+  gap: 6px;
+}
+
+.septaris.roll-dialog .roll-locked-weapon {
+  display: flex;
+  align-items: center;
+
+  gap: 8px;
+  padding: 6px 8px;
+
+  border: 1px solid var(--color-border-light-2, #8885);
+
+  border-radius: 4px;
+}
+
+.septaris.roll-dialog .roll-damage-bonus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 8px;
+}
+
+.septaris.roll-dialog .roll-damage-bonus input {
+  width: 80px;
+  text-align: center;
+}

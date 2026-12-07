@@ -14,13 +14,13 @@
 
   <div class="actor-item-info">
 
-    <a
-      href="#"
+    <button
+      type="button"
       class="actor-item-name"
       data-item-command="open"
     >
       {{name}}
-    </a>
+    </button>
 
     {{#if details.length}}
       <div class="actor-item-details">
@@ -146,8 +146,30 @@
 
   <div class="actor-item-controls">
 
-    <a
-      href="#"
+    {{#if canAttack}}
+
+      {{#if canManageItems}}
+
+        <button
+          type="button"
+          class="actor-item-attack-button"
+          data-item-command="attack-item"
+          title="{{localize "SEPTARIS.Attack.Launch"}}"
+          aria-label="{{localize "SEPTARIS.Attack.Launch"}}"
+        >
+
+          <i
+            class="fa-solid fa-dice-d20"
+            aria-hidden="true"
+          ></i>
+
+        </button>
+
+      {{/if}}
+
+    {{/if}}
+    <button
+      type="button"
       data-item-command="open"
       title="{{localize "SEPTARIS.Inventory.OpenItem"}}"
       aria-label="{{localize "SEPTARIS.Inventory.OpenItem"}}"
@@ -157,7 +179,7 @@
       {{else}}
         <i class="fa-solid fa-eye" aria-hidden="true"></i>
       {{/if}}
-    </a>
+    </button>
 
     {{#if canManageItems}}
       <button

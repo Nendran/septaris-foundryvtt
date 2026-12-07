@@ -1,0 +1,98 @@
+<section class="actor-attack-list">
+
+  <header class="actor-attack-header">
+
+    <span>
+      <i
+        class="fa-solid fa-swords"
+        aria-hidden="true"
+      ></i>
+
+      {{localize "SEPTARIS.Attack.Available"}}
+    </span>
+
+    <span class="actor-attack-count">
+      {{attackWeapons.length}}
+    </span>
+
+  </header>
+
+  <ul class="actor-item-list">
+
+    {{#each attackWeapons}}
+
+      <li class="actor-item-row actor-attack-row">
+
+        <img
+          class="actor-item-image"
+          src="{{img}}"
+          alt=""
+          width="40"
+          height="40"
+        />
+
+        <div class="actor-item-info">
+
+          <strong class="actor-item-name">
+            {{name}}
+          </strong>
+
+          <div class="actor-item-details">
+
+            <span>
+              {{localize
+                (concat
+                  "SEPTARIS.Item.AttackType."
+                  attackType
+                )
+              }}
+            </span>
+
+            <span>
+              {{localize "SEPTARIS.Attack.WeaponDamage"}}
+              :
+              +{{damage}}
+            </span>
+
+            {{#if hasRange}}
+
+              <span>
+                {{localize "SEPTARIS.Item.Field.Range"}}
+                :
+                {{range}} m
+              </span>
+
+            {{/if}}
+
+          </div>
+
+        </div>
+
+        {{#if ../canManageItems}}
+
+          <button
+            type="button"
+            class="actor-attack-button"
+            data-item-command="attack-weapon"
+            data-weapon-selection="{{selection}}"
+            title="{{localize "SEPTARIS.Attack.Launch"}}"
+          >
+
+            <i
+              class="fa-solid fa-dice-d20"
+              aria-hidden="true"
+            ></i>
+
+            {{localize "SEPTARIS.Attack.Launch"}}
+
+          </button>
+
+        {{/if}}
+
+      </li>
+
+    {{/each}}
+
+  </ul>
+
+</section>

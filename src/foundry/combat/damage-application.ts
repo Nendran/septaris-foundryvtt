@@ -1,7 +1,13 @@
 import { CharacterData } from "../../data/actor/character.js";
 import { NPCData } from "../../data/actor/npc.js";
 import { calculateDamage } from "../../rules/conflit/damage.js";
+import { isValidWeaponDamage } from "../../rules/item/weapon.js";
 import { resolveAction } from "../../rules/resolution/resolution.js";
+import { resolveAttackWeapon } from "../items/weapons.js";
+import {
+  type AttackRefusalReason,
+  isAttackMetadata,
+} from "./attack-metadata.js";
 
 export interface DamageRequest {
   messageUuid: string;
@@ -12,14 +18,8 @@ export interface DamageResult {
   alreadyApplied: boolean;
   damage: number;
   remainingHealth: number;
-  reason?: "defenseChanged";
-}
 
-interface AttackMetadata {
-  kind: "attack";
-  attackerUuid: string;
-  targetTokenUuid: string;
-  targetDefense: number;
+  reason?: AttackRefusalReason;
 }
 
 const SCOPE = "septaris";
@@ -29,39 +29,49 @@ const HISTORY_LIMIT = 100;
 // Sérialisation des mises à jour par acteur.
 const pendingUpdates = new Map<string, Promise<void>>();
 
-function isAttackMetadata(value: unknown): value is AttackMetadata {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-
-  const data = value as Record<string, unknown>;
-
-  return (
-    data.kind === "attack" &&
-    typeof data.attackerUuid === "string" &&
-    data.attackerUuid.length > 0 &&
-    typeof data.targetTokenUuid === "string" &&
-    data.targetTokenUuid.length > 0 &&
-    typeof data.targetDefense === "number" &&
-    Number.isSafeInteger(data.targetDefense) &&
-    data.targetDefense >= 0
-  );
-}
-
-function readRollTotal(value: unknown): number {
+function readRollData(value: unknown): Record<string, unknown> {
   const data: unknown = typeof value === "string" ? JSON.parse(value) : value;
 
   if (typeof data !== "object" || data === null) {
     throw new Error("SEPTARIS | Jet invalide");
   }
 
-  const total = (data as { total?: unknown }).total;
+  return data as Record<string, unknown>;
+}
 
-  if (typeof total !== "number" || !Number.isFinite(total)) {
+function readRollTotal(value: unknown): number {
+  const data = readRollData(value);
+
+  const total = data.total;
+
+  if (typeof total !== "number" || !Number.isSafeInteger(total)) {
     throw new Error("SEPTARIS | Résultat de dé invalide");
   }
 
   return total;
+}
+
+function readRollFormula(value: unknown): string {
+  const data = readRollData(value);
+
+  if (typeof data.formula !== "string") {
+    return "";
+  }
+
+  return data.formula.replace(/\s+/g, "").toLowerCase();
+}
+
+function refuseDamage(
+  remainingHealth: number,
+  reason: AttackRefusalReason,
+): DamageResult {
+  return {
+    applied: false,
+    alreadyApplied: false,
+    damage: 0,
+    remainingHealth,
+    reason,
+  };
 }
 
 async function serializeUpdate<T>(
@@ -178,17 +188,28 @@ export async function applyDamageFromAttack(
 
   // Les informations de la cible sont relues sur la session MJ.
   return serializeUpdate(defender.uuid, async () => {
-    // Relire les modèles après l'attente éventuelle
-    // dans la file de traitement.
-    const currentAttackerSystem = attacker.system;
-    const currentDefenderSystem = defender.system;
+    const currentAttacker = await foundry.utils.fromUuid(metadata.attackerUuid);
+    // ------------------------------------------------
+    // Relecture de la cible après l'attente éventuelle
+    // dans la file de traitement
+    // ------------------------------------------------
+
+    const currentTargetToken = await foundry.utils.fromUuid(
+      metadata.targetTokenUuid,
+    );
 
     if (
-      !(currentAttackerSystem instanceof CharacterData) &&
-      !(currentAttackerSystem instanceof NPCData)
+      !(currentTargetToken instanceof foundry.documents.TokenDocument) ||
+      !(currentTargetToken.actor instanceof foundry.documents.Actor) ||
+      currentTargetToken.actor.uuid !== metadata.targetActorUuid ||
+      currentTargetToken.actor.uuid !== defender.uuid
     ) {
-      throw new Error("SEPTARIS | Modèle d'attaquant invalide");
+      return refuseDamage(defenderSystem.health.value, "targetChanged");
     }
+
+    const currentDefender = currentTargetToken.actor;
+
+    const currentDefenderSystem = currentDefender.system;
 
     if (
       !(currentDefenderSystem instanceof CharacterData) &&
@@ -197,15 +218,18 @@ export async function applyDamageFromAttack(
       throw new Error("SEPTARIS | Modèle de défenseur invalide");
     }
 
-    const rawHistory: unknown = defender.getFlag(SCOPE, HISTORY_FLAG);
+    const currentHealth = currentDefenderSystem.health.value;
+
+    // ------------------------------------------------
+    // Historique et idempotence
+    // ------------------------------------------------
+
+    const rawHistory: unknown = currentDefender.getFlag(SCOPE, HISTORY_FLAG);
 
     const history: string[] = Array.isArray(rawHistory)
       ? rawHistory.filter((value): value is string => typeof value === "string")
       : [];
 
-    const currentHealth = currentDefenderSystem.health.value;
-
-    // Préserver l'idempotence des attaques.
     if (history.includes(request.messageUuid)) {
       return {
         applied: false,
@@ -216,35 +240,104 @@ export async function applyDamageFromAttack(
     }
 
     // ------------------------------------------------
+    // Relecture de l'attaquant et de ses permissions
+    // ------------------------------------------------
+
+    if (!(currentAttacker instanceof foundry.documents.Actor)) {
+      throw new Error("SEPTARIS | Attaquant introuvable");
+    }
+
+    const currentAttackerSystem = currentAttacker.system;
+
+    if (
+      !(currentAttackerSystem instanceof CharacterData) &&
+      !(currentAttackerSystem instanceof NPCData)
+    ) {
+      throw new Error("SEPTARIS | Modèle d'attaquant invalide");
+    }
+
+    if (!sender.isGM && !currentAttacker.testUserPermission(sender, "OWNER")) {
+      throw new Error("SEPTARIS | Attaquant non autorisé");
+    }
+
+    // ------------------------------------------------
     // Vérification de la défense
     // ------------------------------------------------
 
     const currentDefense = currentDefenderSystem.defense;
 
-    if (!Number.isSafeInteger(currentDefense) || currentDefense < 0) {
+    if (!isValidWeaponDamage(currentDefense)) {
       throw new Error("SEPTARIS | Défense de la cible invalide");
     }
 
     if (currentDefense !== metadata.targetDefense) {
-      return {
-        applied: false,
-        alreadyApplied: false,
-        damage: 0,
-        remainingHealth: currentHealth,
-        reason: "defenseChanged",
-      };
+      return refuseDamage(currentHealth, "defenseChanged");
     }
 
     // ------------------------------------------------
-    // Résolution de l'attaque
+    // Vérification de l'arme
+    // ------------------------------------------------
+
+    const weapon = resolveAttackWeapon(currentAttacker, metadata.weaponUuid);
+
+    if (!weapon) {
+      return refuseDamage(currentHealth, "weaponUnavailable");
+    }
+
+    if (
+      weapon.damage !== metadata.weaponDamage ||
+      weapon.weaponType !== metadata.weaponType
+    ) {
+      return refuseDamage(currentHealth, "weaponChanged");
+    }
+
+    // ------------------------------------------------
+    // Vérification du jet principal
     // ------------------------------------------------
 
     const total = readRollTotal(message.rolls[0]);
 
-    const featSuccess =
-      currentAttackerSystem instanceof CharacterData &&
-      message.rolls.length > 1 &&
-      readRollTotal(message.rolls[1]) === currentAttackerSystem.featDice;
+    // ------------------------------------------------
+    // Vérification de la Prouesse
+    // ------------------------------------------------
+
+    let featSuccess = false;
+
+    if (metadata.featDie === null) {
+      // Une attaque sans Prouesse ne doit contenir
+      // qu'un seul jet.
+      if (message.rolls.length !== 1) {
+        return refuseDamage(currentHealth, "featChanged");
+      }
+    } else {
+      if (
+        !(currentAttackerSystem instanceof CharacterData) ||
+        currentAttackerSystem.featDice !== metadata.featDie ||
+        message.rolls.length !== 2
+      ) {
+        return refuseDamage(currentHealth, "featChanged");
+      }
+
+      const featRoll = message.rolls[1];
+
+      const featTotal = readRollTotal(featRoll);
+
+      const featFormula = readRollFormula(featRoll);
+
+      if (
+        featFormula !== `1d${metadata.featDie}` ||
+        featTotal < 1 ||
+        featTotal > metadata.featDie
+      ) {
+        return refuseDamage(currentHealth, "featChanged");
+      }
+
+      featSuccess = featTotal === metadata.featDie;
+    }
+
+    // ------------------------------------------------
+    // Recalcul de la résolution
+    // ------------------------------------------------
 
     const resolution = resolveAction({
       total,
@@ -252,15 +345,30 @@ export async function applyDamageFromAttack(
       featSuccess,
     });
 
+    if (!Number.isSafeInteger(resolution.finalMargin)) {
+      throw new Error("SEPTARIS | Marge d'attaque invalide");
+    }
+
+    // Les dégâts fixes proviennent de l'arme relue
+    // sur la session du MJ.
     const damage = resolution.success
       ? calculateDamage(
           resolution.finalMargin,
-          currentAttackerSystem.weaponDamage,
+          weapon.damage,
+          metadata.damageBonus,
         )
       : 0;
 
-    if (!Number.isSafeInteger(damage) || damage < 0) {
+    if (!isValidWeaponDamage(damage)) {
       throw new Error("SEPTARIS | Dégâts invalides");
+    }
+
+    // ------------------------------------------------
+    // Cohérence avec les dégâts annoncés
+    // ------------------------------------------------
+
+    if (damage !== metadata.expectedDamage) {
+      return refuseDamage(currentHealth, "damageMismatch");
     }
 
     if (damage === 0) {
@@ -272,13 +380,13 @@ export async function applyDamageFromAttack(
       };
     }
 
-    const remainingHealth = Math.max(0, currentHealth - damage);
-
     // ------------------------------------------------
     // Persistance
     // ------------------------------------------------
 
-    await defender.update({
+    const remainingHealth = Math.max(0, currentHealth - damage);
+
+    const updated = await currentDefender.update({
       "system.health.value": remainingHealth,
 
       [`flags.${SCOPE}.${HISTORY_FLAG}`]: [
@@ -286,6 +394,10 @@ export async function applyDamageFromAttack(
         request.messageUuid,
       ],
     });
+
+    if (!updated) {
+      throw new Error("SEPTARIS | Mise à jour des dégâts refusée");
+    }
 
     return {
       applied: true,
