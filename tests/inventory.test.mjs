@@ -596,3 +596,88 @@ describe("Inventaire — Tri et intégrité", () => {
     );
   });
 });
+
+describe("Inventaire — Utilisation des consommables", () => {
+  it("identifie un consommable disponible", () => {
+    const row = getRow(
+      createItem("consumable", {
+        quantity: 3,
+      }),
+      "consumables",
+    );
+
+    assert.equal(row.isConsumable, true);
+    assert.equal(row.canUseConsumable, true);
+  });
+
+  it("identifie un consommable épuisé", () => {
+    const row = getRow(
+      createItem("consumable", {
+        quantity: 0,
+      }),
+      "consumables",
+    );
+
+    assert.equal(row.isConsumable, true);
+    assert.equal(row.canUseConsumable, false);
+  });
+
+  it("refuse l'utilisation d'une quantité invalide", () => {
+    const row = getRow(
+      createItem("consumable", {
+        quantity: -1,
+      }),
+      "consumables",
+    );
+
+    assert.equal(row.isConsumable, true);
+    assert.equal(row.canUseConsumable, false);
+  });
+
+  it("refuse l'utilisation lorsque la quantité est absente", () => {
+    const row = getRow(createItem("consumable"), "consumables");
+
+    assert.equal(row.canUseConsumable, false);
+  });
+
+  for (const [type, group, system] of [
+    ["weapon", "weapons", { weaponType: "manufactured" }],
+    ["armor", "armors", {}],
+    ["equipment", "equipment", {}],
+    ["ability", "activeAbilities", { activation: "active" }],
+    ["action", "actions-major", { actionType: "major" }],
+  ]) {
+    it(`ne permet pas de consommer un Item ${type}`, () => {
+      const row = getRow(
+        createItem(type, {
+          ...system,
+          quantity: 1,
+        }),
+        group,
+      );
+
+      assert.equal(row.isConsumable, false);
+      assert.equal(row.canUseConsumable, false);
+    });
+  }
+
+  it("actualise le poids après consommation", () => {
+    const item = createItem("consumable", {
+      quantity: 3,
+      weight: 0.25,
+    });
+
+    assert.equal(prepareInventory([item]).totalWeight, 0.75);
+
+    item.system.quantity = 2;
+
+    assert.equal(prepareInventory([item]).totalWeight, 0.5);
+
+    item.system.quantity = 0;
+
+    const inventory = prepareInventory([item]);
+
+    assert.equal(inventory.totalWeight, 0);
+    assert.equal(inventory.itemCount, 1);
+  });
+});

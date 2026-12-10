@@ -189,6 +189,65 @@ globalThis.ui = {
 };
 
 // --------------------------------------------------
+// Mocks des messages de chat
+// --------------------------------------------------
+
+const chatMessages = [];
+const renderedTemplates = [];
+const appliedChatModes = [];
+
+let chatMode = "public";
+let chatHandler = async () => ({ id: "chat-test" });
+
+globalThis.CONFIG ??= {};
+
+globalThis.CONFIG.ChatMessage = {
+  modes: {
+    public: { label: "Public" },
+    blind: { label: "Blind" },
+  },
+};
+
+globalThis.CONST ??= {};
+
+globalThis.CONST.CHAT_MESSAGE_STYLES = {
+  OTHER: 0,
+};
+
+globalThis.game.settings = {
+  get: () => chatMode,
+};
+
+globalThis.foundry.applications.handlebars = {
+  async renderTemplate(path, data) {
+    renderedTemplates.push({
+      path,
+      data: structuredClone(data),
+    });
+
+    return "<div>Consommable utilisé</div>";
+  },
+};
+
+globalThis.ChatMessage = {
+  getSpeaker({ actor }) {
+    return {
+      actor: actor.uuid,
+    };
+  },
+
+  applyMode(_data, mode) {
+    appliedChatModes.push(mode);
+  },
+
+  async create(data) {
+    chatMessages.push(structuredClone(data));
+
+    return chatHandler(data);
+  },
+};
+
+// --------------------------------------------------
 // Isolation du module de résolution
 // --------------------------------------------------
 
@@ -1820,5 +1879,405 @@ describe("Acteurs — Contrats des interfaces d'attaque", () => {
 
       assert.doesNotMatch(template, /data-item-command="attack-(item|weapon)"/);
     }
+  });
+});
+// --------------------------------------------------
+// Helpers spécifiques aux consommables
+// --------------------------------------------------
+
+function createConsumableSheet({
+  quantity = 3,
+  itemOwner = true,
+  itemType = "consumable",
+  ...options
+} = {}) {
+  const itemUpdates = [];
+
+  chatMessages.length = 0;
+  renderedTemplates.length = 0;
+  appliedChatModes.length = 0;
+
+  chatMode = "public";
+  chatHandler = async () => ({ id: "chat-test" });
+
+  const item = new MockItem({
+    type: itemType,
+    name: "Potion de test",
+    isOwner: itemOwner,
+
+    system: {
+      quantity,
+      weight: 0.25,
+      effect: "<p>Effet de test.</p>",
+      actionType: "minor",
+    },
+  });
+
+  const context = createSheet({
+    ...options,
+    items: [item],
+  });
+
+  item.parent = context.actor;
+
+  item.update = async (data) => {
+    itemUpdates.push(structuredClone(data));
+
+    item.system.quantity = data["system.quantity"];
+
+    return item;
+  };
+
+  return {
+    ...context,
+    item,
+    itemUpdates,
+    root: attachListeners(context.sheet),
+  };
+}
+describe("Acteurs — Utilisation des consommables", () => {
+  for (const type of ["character", "npc"]) {
+    it(`utilise un consommable pour ${type}`, async () => {
+      const { root, item, itemUpdates } = createConsumableSheet({ type });
+
+      await dispatchItemCommand(root, "consume", {
+        itemId: item.id,
+      });
+
+      assert.equal(item.system.quantity, 2);
+      assert.equal(confirmCalls.length, 1);
+
+      assert.deepEqual(itemUpdates, [{ "system.quantity": 2 }]);
+
+      assert.equal(chatMessages.length, 1);
+    });
+  }
+
+  it("conserve le consommable après utilisation du dernier exemplaire", async () => {
+    const { root, item, collection, deleted } = createConsumableSheet({
+      quantity: 1,
+    });
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.equal(item.system.quantity, 0);
+    assert.equal(collection.get(item.id), item);
+    assert.deepEqual(deleted, []);
+    assert.equal(chatMessages.length, 1);
+  });
+
+  it("refuse un consommable épuisé", async () => {
+    const { root, item, itemUpdates } = createConsumableSheet({ quantity: 0 });
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(itemUpdates, []);
+    assert.deepEqual(chatMessages, []);
+    assert.deepEqual(confirmCalls, []);
+
+    assert.ok(
+      notifications.some(
+        ({ message }) => message === "SEPTARIS.Consumable.Empty",
+      ),
+    );
+  });
+
+  it("refuse une quantité invalide", async () => {
+    const { root, item, itemUpdates } = createConsumableSheet({ quantity: -1 });
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(itemUpdates, []);
+    assert.deepEqual(chatMessages, []);
+  });
+
+  it("refuse un Item non consommable", async () => {
+    const { root, item, itemUpdates } = createConsumableSheet({
+      itemType: "equipment",
+    });
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(itemUpdates, []);
+    assert.deepEqual(chatMessages, []);
+  });
+
+  it("ignore un Item introuvable", async () => {
+    const { root, itemUpdates } = createConsumableSheet();
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: "unknown",
+    });
+
+    assert.deepEqual(itemUpdates, []);
+    assert.deepEqual(chatMessages, []);
+  });
+
+  it("ne consomme rien lorsque la confirmation est annulée", async () => {
+    const { root, item, itemUpdates } = createConsumableSheet();
+
+    confirmHandler = async () => false;
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.equal(item.system.quantity, 3);
+    assert.deepEqual(itemUpdates, []);
+    assert.deepEqual(chatMessages, []);
+  });
+
+  it("actualise le poids de l'inventaire", async () => {
+    const { root, sheet, item } = createConsumableSheet();
+
+    const before = await sheet._prepareContext({});
+
+    assert.equal(before.inventory.totalWeight, 0.75);
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    const after = await sheet._prepareContext({});
+
+    assert.equal(after.inventory.totalWeight, 0.5);
+  });
+});
+
+describe("Acteurs — Sécurité de la consommation", () => {
+  for (const options of [
+    { editable: false },
+    { isOwner: false },
+    { itemOwner: false },
+  ]) {
+    it(`refuse une consommation sans permission : ${JSON.stringify(options)}`, async () => {
+      const { root, item, itemUpdates } = createConsumableSheet(options);
+
+      await dispatchItemCommand(root, "consume", {
+        itemId: item.id,
+      });
+
+      assert.deepEqual(itemUpdates, []);
+      assert.deepEqual(chatMessages, []);
+      assert.deepEqual(confirmCalls, []);
+    });
+  }
+
+  it("revérifie les permissions après confirmation", async () => {
+    const { root, sheet, item, itemUpdates } = createConsumableSheet();
+
+    confirmHandler = async () => {
+      sheet.isEditable = false;
+
+      return true;
+    };
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(itemUpdates, []);
+    assert.deepEqual(chatMessages, []);
+  });
+
+  it("ignore un consommable supprimé pendant la confirmation", async () => {
+    const { root, item, collection, itemUpdates } = createConsumableSheet();
+
+    confirmHandler = async () => {
+      collection.delete(item.id);
+
+      return true;
+    };
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(itemUpdates, []);
+    assert.deepEqual(chatMessages, []);
+  });
+
+  it("relit la quantité après confirmation", async () => {
+    const { root, item, itemUpdates } = createConsumableSheet();
+
+    confirmHandler = async () => {
+      item.system.quantity = 1;
+
+      return true;
+    };
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(itemUpdates, [{ "system.quantity": 0 }]);
+  });
+
+  it("refuse un consommable épuisé pendant la confirmation", async () => {
+    const { root, item, itemUpdates } = createConsumableSheet();
+
+    confirmHandler = async () => {
+      item.system.quantity = 0;
+
+      return true;
+    };
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(itemUpdates, []);
+    assert.deepEqual(chatMessages, []);
+  });
+
+  it("empêche deux consommations simultanées depuis la même fiche", async () => {
+    const { root, item, itemUpdates } = createConsumableSheet();
+
+    const { promise, resolve } = Promise.withResolvers();
+
+    confirmHandler = () => promise;
+
+    const first = dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    const second = dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    resolve(true);
+
+    await Promise.all([first, second]);
+
+    assert.equal(confirmCalls.length, 1);
+    assert.equal(itemUpdates.length, 1);
+    assert.equal(item.system.quantity, 2);
+    assert.equal(chatMessages.length, 1);
+  });
+
+  it("libère le verrou après annulation", async () => {
+    const { root, item } = createConsumableSheet();
+
+    confirmHandler = async () => false;
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    confirmHandler = async () => true;
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.equal(item.system.quantity, 2);
+    assert.equal(confirmCalls.length, 2);
+    assert.equal(chatMessages.length, 1);
+  });
+});
+describe("Acteurs — Messages de consommation", () => {
+  it("transmet les informations du consommable au template", async () => {
+    const { root, item } = createConsumableSheet();
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(renderedTemplates, [
+      {
+        path: "systems/septaris/templates/chat/consumable.hbs",
+        data: {
+          name: "Potion de test",
+          img: "icons/svg/item-bag.svg",
+          effect: "<p>Effet de test.</p>",
+          actionType: "SEPTARIS.Item.ActionType.minor",
+          remainingQuantity: 2,
+        },
+      },
+    ]);
+  });
+
+  it("respecte le mode de visibilité configuré", async () => {
+    const { root, item } = createConsumableSheet();
+
+    chatMode = "blind";
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(appliedChatModes, ["blind"]);
+    assert.equal(chatMessages.length, 1);
+  });
+
+  it("ne publie aucun message si la modification est refusée", async () => {
+    const { root, item } = createConsumableSheet();
+
+    item.update = async () => undefined;
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.equal(item.system.quantity, 3);
+    assert.deepEqual(chatMessages, []);
+
+    assert.ok(
+      notifications.some(
+        ({ message }) => message === "SEPTARIS.Consumable.UpdateFailed",
+      ),
+    );
+  });
+
+  it("conserve la consommation si le message est refusé", async () => {
+    const { root, item } = createConsumableSheet();
+
+    chatHandler = async () => undefined;
+
+    await dispatchItemCommand(root, "consume", {
+      itemId: item.id,
+    });
+
+    assert.equal(item.system.quantity, 2);
+
+    assert.ok(
+      notifications.some(
+        ({ message }) => message === "SEPTARIS.Consumable.ChatFailed",
+      ),
+    );
+  });
+});
+describe("Acteurs — Interface des consommables", () => {
+  it("affiche une commande dédiée aux consommables", () => {
+    const template = readTemplate("actors/parts/item-row.hbs");
+
+    assert.match(template, /data-item-command="consume"/);
+    assert.ok(template.includes("{{#if isConsumable}}"));
+  });
+
+  it("désactive la commande lorsque le consommable est épuisé", () => {
+    const template = readTemplate("actors/parts/item-row.hbs");
+
+    assert.match(
+      template,
+      /{{#unless canUseConsumable}}\s*disabled\s*{{\/unless}}/,
+    );
+  });
+
+  it("dispose d'un template de message de consommation", () => {
+    const template = readTemplate("chat/consumable.hbs");
+
+    assert.ok(template.includes("{{name}}"));
+    assert.ok(template.includes("{{{effect}}}"));
+    assert.ok(template.includes("{{localize actionType}}"));
+    assert.ok(template.includes("{{remainingQuantity}}"));
   });
 });
