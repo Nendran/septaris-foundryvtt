@@ -219,4 +219,60 @@
 
   </div>
 
+  {{#if passiveDetails}}
+
+    <details class="actor-ability-details">
+
+      <summary class="actor-ability-details-header">
+
+        {{localize "SEPTARIS.Ability.Details"}}
+
+      </summary>
+
+      <div class="actor-ability-details-body">
+
+        {{#if passiveDetails.condition}}
+
+          <section class="actor-ability-section">
+
+            <div class="actor-ability-section-label">
+              {{localize "SEPTARIS.Item.Field.Condition"}}
+            </div>
+
+            <div class="actor-ability-section-content">
+              {{{passiveDetails.condition}}}
+            </div>
+
+          </section>
+
+        {{/if}}
+
+        <section class="actor-ability-section">
+
+          <div class="actor-ability-section-label">
+            {{localize "SEPTARIS.Item.Field.Effect"}}
+          </div>
+
+          <div class="actor-ability-section-content">
+
+            {{#if passiveDetails.effect}}
+
+              {{{passiveDetails.effect}}}
+
+            {{else}}
+
+              {{localize "SEPTARIS.Item.Unspecified"}}
+
+            {{/if}}
+
+          </div>
+
+        </section>
+
+      </div>
+
+    </details>
+
+  {{/if}}
+
 </li>

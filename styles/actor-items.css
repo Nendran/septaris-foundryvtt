@@ -364,3 +364,53 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* =========================================
+   Passive ability details
+   ========================================= */
+
+.septaris-actor-items .actor-ability-details {
+  flex: 0 0 100%;
+  min-width: 0;
+  border: 1px solid var(--actor-item-border);
+  border-radius: var(--actor-item-radius);
+}
+
+.septaris-actor-items .actor-ability-details-header {
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 500;
+  background: var(--actor-item-surface);
+}
+
+.septaris-actor-items .actor-ability-details-header:hover {
+  background: var(--actor-item-hover);
+}
+
+.septaris-actor-items .actor-ability-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border-top: 1px solid var(--actor-item-border);
+}
+
+.septaris-actor-items .actor-ability-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.septaris-actor-items .actor-ability-section-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.septaris-actor-items .actor-ability-section-content {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

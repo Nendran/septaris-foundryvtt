@@ -220,5 +220,6 @@
   "SEPTARIS.Consumable.Empty": "Ce consommable est épuisé.",
   "SEPTARIS.Consumable.RemainingQuantity": "Quantité restante",
   "SEPTARIS.Consumable.UpdateFailed": "Impossible de consommer cet objet.",
-  "SEPTARIS.Consumable.ChatFailed": "L'objet a été consommé, mais le message n'a pas pu être publié."
+  "SEPTARIS.Consumable.ChatFailed": "L'objet a été consommé, mais le message n'a pas pu être publié.",
+  "SEPTARIS.Ability.Details": "Conditions et effets"
 }

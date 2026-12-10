@@ -134,6 +134,12 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
 
     const inventory = prepareInventory(items);
 
+    const abilityGroups = await Promise.all(
+      inventory.abilityGroups.map((group) =>
+        this.preparePassiveAbilityGroup(group),
+      ),
+    );
+
     const prepareGroupState = (groups: ItemGroup[]) =>
       groups.map((group) => ({
         ...group,
@@ -155,7 +161,7 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
 
         inventoryGroups: prepareGroupState(inventory.inventoryGroups),
 
-        abilityGroups: prepareGroupState(inventory.abilityGroups),
+        abilityGroups: prepareGroupState(abilityGroups),
 
         actionGroups: prepareGroupState(inventory.actionGroups),
       },
@@ -715,5 +721,48 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
     if (!message) {
       throw new Error("SEPTARIS | Message de consommation non enregistré");
     }
+  }
+  private async preparePassiveAbilityGroup(group: ItemGroup) {
+    if (group.id !== "passiveAbilities") {
+      return group;
+    }
+
+    const items = await Promise.all(
+      group.items.map(async (row) => {
+        const item = this.getActorItem(row.id);
+
+        if (!item) return row;
+
+        const system = readItemSystem(item.toObject().system);
+
+        const enrich = async (value: unknown) =>
+          foundry.applications.ux.TextEditor.enrichHTML(
+            typeof value === "string" ? value : "",
+            {
+              secrets: item.isOwner,
+              relativeTo: item,
+            },
+          );
+
+        const [condition, effect] = await Promise.all([
+          enrich(system.condition),
+          enrich(system.effect),
+        ]);
+
+        return {
+          ...row,
+
+          passiveDetails: {
+            condition,
+            effect,
+          },
+        };
+      }),
+    );
+
+    return {
+      ...group,
+      items,
+    };
   }
 }

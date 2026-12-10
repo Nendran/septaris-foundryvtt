@@ -247,6 +247,14 @@ globalThis.ChatMessage = {
   },
 };
 
+globalThis.foundry.applications.ux = {
+  TextEditor: {
+    async enrichHTML(content) {
+      return content;
+    },
+  },
+};
+
 // --------------------------------------------------
 // Isolation du module de résolution
 // --------------------------------------------------
