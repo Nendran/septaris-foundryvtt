@@ -1,3 +1,4 @@
+
 <details
   class="actor-item-group"
   data-item-group="{{id}}"
@@ -38,20 +39,6 @@
     >
       {{localize "SEPTARIS.Inventory.EmptyGroup"}}
     </p>
-
-    {{#if canManageItems}}
-
-      <button
-        class="actor-item-add"
-        type="button"
-        data-item-command="create"
-        data-group-id="{{id}}"
-      >
-        <i class="fa-solid fa-plus" aria-hidden="true"></i>
-        {{localize "SEPTARIS.Inventory.AddItem"}}
-      </button>
-
-    {{/if}}
 
   </div>
 

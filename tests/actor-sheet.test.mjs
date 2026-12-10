@@ -682,65 +682,55 @@ describe("Acteurs — Compétences et santé", () => {
 // Création
 // --------------------------------------------------
 
-describe("Acteurs — Création d'Item", () => {
-  for (const [groupId, type, initialSystem] of [
-    ["equipment", "equipment", {}],
-    ["weapons", "weapon", { weaponType: "manufactured" }],
-    ["naturalWeapons", "weapon", { weaponType: "natural" }],
-    ["activeAbilities", "ability", { activation: "active" }],
-    ["actions-reaction", "action", { actionType: "reaction" }],
-  ]) {
-    it(`crée un Item dans ${groupId} et ouvre sa fiche`, async () => {
-      const { sheet, created, collection } = createSheet();
+// --------------------------------------------------
+// Ajout des Item
+// --------------------------------------------------
 
-      const root = attachListeners(sheet);
+describe("Acteurs — Ajout des Item", () => {
+  it("n'affiche aucun bouton de création dans les groupes", () => {
+    const template = readTemplate("actors/parts/item-group.hbs");
 
-      await dispatchItemCommand(root, "create", {
-        groupId,
-      });
-
-      assert.deepEqual(created, [
-        {
-          documentType: "Item",
-          data: [
-            {
-              name: `Nouveau : TYPES.Item.${type}`,
-              type,
-              system: initialSystem,
-            },
-          ],
-        },
-      ]);
-
-      const item = [...collection.values()][0];
-
-      assert.ok(item);
-
-      assert.deepEqual(item.renderCalls, [true]);
-    });
-  }
-
-  it("ignore les groupes inconnus", async () => {
-    const { sheet, created } = createSheet();
-
-    await dispatchItemCommand(attachListeners(sheet), "create", {
-      groupId: "unknown",
-    });
-
-    assert.deepEqual(created, []);
+    assert.ok(!template.includes('data-item-command="create"'));
+    assert.ok(!template.includes("actor-item-add"));
+    assert.ok(!template.includes("SEPTARIS.Inventory.AddItem"));
   });
 
-  it("interdit la création sans permission", async () => {
-    for (const options of [{ editable: false }, { isOwner: false }]) {
-      const { sheet, created } = createSheet(options);
+  for (const type of ["character", "npc"]) {
+    it(`ignore les anciennes commandes de création pour ${type}`, async () => {
+      const { sheet, created } = createSheet({ type });
 
       await dispatchItemCommand(attachListeners(sheet), "create", {
         groupId: "equipment",
       });
 
       assert.deepEqual(created, []);
+    });
+  }
+
+  for (const type of ["character", "npc"]) {
+    for (const itemType of [
+      "weapon",
+      "armor",
+      "equipment",
+      "consumable",
+      "ability",
+      "action",
+    ]) {
+      it(`accepte le dépôt d'un Item ${itemType} pour ${type}`, async () => {
+        const { sheet } = createSheet({ type });
+
+        const item = new MockItem({
+          type: itemType,
+        });
+
+        const event = {};
+
+        await sheet._onDropItem(event, item);
+
+        assert.deepEqual(sheet.nativeDrops, [{ event, item }]);
+      });
     }
-  });
+  }
 });
 
 // --------------------------------------------------

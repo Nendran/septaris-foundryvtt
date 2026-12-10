@@ -264,21 +264,6 @@
   color: var(--color-level-error, #a63b3b);
 }
 
-/* =========================================
-   Add item
-   ========================================= */
-
-.septaris-actor-items .actor-item-add {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 30px;
-  margin: 3px 0 0;
-  font-size: 0.85rem;
-}
-
 .septaris-actor-items .actor-item-empty {
   padding: 10px;
   margin: 0;

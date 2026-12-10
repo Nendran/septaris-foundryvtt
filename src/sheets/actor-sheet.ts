@@ -9,7 +9,6 @@ import {
   toggleItemEquipment,
 } from "../foundry/items/equipment.js";
 import {
-  getItemGroup,
   type InventoryItemSource,
   type ItemGroup,
   isSupportedItemType,
@@ -289,16 +288,6 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
 
       try {
         switch (control.dataset.itemCommand) {
-          case "create": {
-            const groupId = control.dataset.groupId;
-
-            if (groupId) {
-              await this.createActorItem(groupId);
-            }
-
-            break;
-          }
-
           case "attack-weapon": {
             const selection = control.dataset.weaponSelection;
 
@@ -352,40 +341,6 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
         if (button) button.disabled = false;
       }
     });
-  }
-
-  // ------------------------------------------------
-  // Création
-  // ------------------------------------------------
-
-  private async createActorItem(groupId: string): Promise<void> {
-    if (!this.canManageItems) return;
-
-    const group = getItemGroup(groupId);
-
-    if (!group) return;
-
-    const typeLabel = game.i18n.localize(`TYPES.Item.${group.type}`);
-
-    const name = game.i18n.format("SEPTARIS.Inventory.NewItem", {
-      type: typeLabel,
-    });
-
-    const created = await this.document.createEmbeddedDocuments("Item", [
-      {
-        name,
-        type: group.type,
-        system: {
-          ...group.initialSystem,
-        },
-      },
-    ]);
-
-    const itemId = created[0]?.id;
-
-    if (!itemId) return;
-
-    await this.openActorItem(itemId);
   }
 
   // ------------------------------------------------

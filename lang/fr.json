@@ -160,8 +160,6 @@
   "SEPTARIS.Inventory.NotEquipped": "Non équipé",
   "SEPTARIS.Inventory.EmptyGroup": "Aucun élément à afficher.",
 
-  "SEPTARIS.Inventory.AddItem": "Ajouter",
-  "SEPTARIS.Inventory.NewItem": "Nouveau : {type}",
   "SEPTARIS.Inventory.OpenItem": "Ouvrir la fiche",
   "SEPTARIS.Inventory.DeleteItem": "Supprimer l'objet",
   "SEPTARIS.Inventory.DeleteConfirm": "Confirmer la suppression de cet élément de l'acteur ? Cette opération est définitive.",
