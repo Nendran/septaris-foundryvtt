@@ -5,6 +5,7 @@ import {
   ItemTypes,
   WeaponTypes,
 } from "../../data/item/types.js";
+import { canUseConsumable } from "../../rules/item/consumable.js";
 import { getEquipmentState } from "../../rules/item/equipment.js";
 import { isWeaponAvailable } from "../../rules/item/weapon.js";
 
@@ -45,6 +46,8 @@ export interface InventoryItemRow {
   canToggleEquipment: boolean;
   equipmentBlocked: boolean;
   canAttack: boolean;
+  isConsumable: boolean;
+  canUseConsumable: boolean;
 }
 
 export interface ItemGroup extends ItemGroupDefinition {
@@ -286,7 +289,11 @@ function prepareItemRow(
     totalWeight: quantity * weight,
 
     ...equipmentState,
+
     canAttack: isWeaponAvailable(item),
+
+    isConsumable: item.type === ItemTypes.CONSUMABLE,
+    canUseConsumable: canUseConsumable(item),
 
     details: prepareDetails(item),
   };

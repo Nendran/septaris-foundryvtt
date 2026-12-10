@@ -446,3 +446,63 @@
   font-size: 0.8rem;
   opacity: 0.8;
 }
+
+/* =========================================
+   Consumable chat card
+   ========================================= */
+
+.septaris-consumable-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.septaris-consumable-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-border-light-2);
+}
+
+.septaris-consumable-header img {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.septaris-consumable-name {
+  font-size: 1.1rem;
+}
+
+.septaris-consumable-subtitle {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.septaris-consumable-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.septaris-consumable-body p {
+  margin: 0;
+}
+
+.septaris-consumable-effect {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.septaris-consumable-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-light-2);
+  font-size: 0.85rem;
+}

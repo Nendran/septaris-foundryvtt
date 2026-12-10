@@ -213,5 +213,12 @@
   "SEPTARIS.Attack.Refused.weaponUnavailable": "L'arme utilisée n'est plus disponible. Les dégâts n'ont pas été appliqués.",
   "SEPTARIS.Attack.Refused.weaponChanged": "L'arme utilisée a changé depuis le jet. Les dégâts n'ont pas été appliqués.",
   "SEPTARIS.Attack.Refused.featChanged": "Le dé de Prouesse enregistré est incohérent ou a changé. Les dégâts n'ont pas été appliqués.",
-  "SEPTARIS.Attack.Refused.damageMismatch": "Les dégâts recalculés diffèrent des dégâts annoncés. Les dégâts n'ont pas été appliqués."
+  "SEPTARIS.Attack.Refused.damageMismatch": "Les dégâts recalculés diffèrent des dégâts annoncés. Les dégâts n'ont pas été appliqués.",
+  "SEPTARIS.Consumable.Use": "Utiliser le consommable",
+  "SEPTARIS.Consumable.Used": "Consommable utilisé",
+  "SEPTARIS.Consumable.Confirm": "Confirmer l'utilisation de ce consommable ? Sa quantité sera réduite d'une unité.",
+  "SEPTARIS.Consumable.Empty": "Ce consommable est épuisé.",
+  "SEPTARIS.Consumable.RemainingQuantity": "Quantité restante",
+  "SEPTARIS.Consumable.UpdateFailed": "Impossible de consommer cet objet.",
+  "SEPTARIS.Consumable.ChatFailed": "L'objet a été consommé, mais le message n'a pas pu être publié."
 }

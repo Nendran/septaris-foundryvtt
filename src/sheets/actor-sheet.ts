@@ -18,7 +18,9 @@ import {
   getAvailableWeapons,
   weaponSelectionToUuid,
 } from "../foundry/items/weapons.js";
+import { getDefaultRollMessageMode } from "../foundry/rolls/chat-message-modes.js";
 import { roll } from "../foundry/rolls/rolls.js";
+import { getConsumableQuantity } from "../rules/item/consumable.js";
 
 import { readItemSystem } from "../rules/item/equipment.js";
 
@@ -89,6 +91,8 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
   private inventorySearch = "";
 
   private closedItemGroups = new Set<string>();
+
+  private consumingItems = new Set<string>();
 
   // ------------------------------------------------
   // Permissions et type d'acteur
@@ -303,6 +307,7 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
           case "open":
           case "delete":
           case "toggle-equipment":
+          case "consume":
           case "attack-item": {
             const row = control.closest<HTMLElement>("[data-item-id]");
 
@@ -321,6 +326,10 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
 
               case "toggle-equipment":
                 await this.toggleActorItemEquipment(itemId);
+                break;
+
+              case "consume":
+                await this.consumeActorItem(itemId);
                 break;
 
               case "attack-item":
@@ -571,5 +580,140 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
     if (!item) return;
 
     await this.attackWithWeapon(item.uuid);
+  }
+
+  // ------------------------------------------------
+  // Consommation des Item
+  // ------------------------------------------------
+
+  private async consumeActorItem(itemId: string): Promise<void> {
+    if (!this.canManageItems) return;
+
+    if (this.consumingItems.has(itemId)) return;
+
+    this.consumingItems.add(itemId);
+
+    try {
+      const item = this.getActorItem(itemId);
+
+      if (!item?.isOwner) return;
+
+      const quantity = getConsumableQuantity(item);
+
+      if (quantity === null) return;
+
+      if (quantity === 0) {
+        ui.notifications.warn("SEPTARIS.Consumable.Empty", { localize: true });
+
+        return;
+      }
+
+      const confirmed = await DialogV2.confirm({
+        window: {
+          title: game.i18n.localize("SEPTARIS.Consumable.Use"),
+        },
+
+        content: game.i18n.localize("SEPTARIS.Consumable.Confirm"),
+
+        rejectClose: false,
+        modal: true,
+      });
+
+      if (confirmed !== true) return;
+
+      // Revérification après confirmation.
+
+      if (!this.canManageItems) return;
+
+      const currentItem = this.getActorItem(itemId);
+
+      if (!currentItem?.isOwner) return;
+
+      const currentQuantity = getConsumableQuantity(currentItem);
+
+      if (currentQuantity === null) return;
+
+      if (currentQuantity === 0) {
+        ui.notifications.warn("SEPTARIS.Consumable.Empty", { localize: true });
+
+        return;
+      }
+
+      const system = readItemSystem(currentItem.toObject().system);
+
+      const remainingQuantity = currentQuantity - 1;
+
+      const updated = await currentItem.update({
+        "system.quantity": remainingQuantity,
+      });
+
+      if (!updated) {
+        ui.notifications.warn("SEPTARIS.Consumable.UpdateFailed", {
+          localize: true,
+        });
+
+        return;
+      }
+
+      // Publication après validation de la consommation.
+
+      try {
+        await this.publishConsumableUsage(
+          currentItem,
+          system,
+          remainingQuantity,
+        );
+      } catch (error) {
+        console.error("SEPTARIS | Erreur du message de consommation", error);
+
+        ui.notifications.warn("SEPTARIS.Consumable.ChatFailed", {
+          localize: true,
+        });
+      }
+    } finally {
+      this.consumingItems.delete(itemId);
+    }
+  }
+
+  private async publishConsumableUsage(
+    item: SeptarisItem,
+    system: Record<string, unknown>,
+    remainingQuantity: number,
+  ): Promise<void> {
+    const content = await foundry.applications.handlebars.renderTemplate(
+      `${SYSTEM_PATH}/templates/chat/consumable.hbs`,
+      {
+        name: item.name,
+        img: item.img ?? "icons/svg/item-bag.svg",
+
+        effect: typeof system.effect === "string" ? system.effect : "",
+
+        actionType:
+          typeof system.actionType === "string"
+            ? `SEPTARIS.Item.ActionType.${system.actionType}`
+            : "SEPTARIS.Item.ActionType.none",
+
+        remainingQuantity,
+      },
+    );
+
+    const chatData = {
+      speaker: ChatMessage.getSpeaker({
+        actor: this.document,
+        token: this.document.token ?? undefined,
+      }),
+
+      content,
+
+      style: CONST.CHAT_MESSAGE_STYLES.OTHER,
+    };
+
+    ChatMessage.applyMode(chatData, getDefaultRollMessageMode());
+
+    const message = await ChatMessage.create(chatData);
+
+    if (!message) {
+      throw new Error("SEPTARIS | Message de consommation non enregistré");
+    }
   }
 }

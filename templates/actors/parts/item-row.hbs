@@ -145,7 +145,32 @@
   {{/if}}
 
   <div class="actor-item-controls">
+    {{#if isConsumable}}
 
+      {{#if canManageItems}}
+
+        <button
+          type="button"
+          class="actor-item-consume-button"
+          data-item-command="consume"
+
+          {{#unless canUseConsumable}}
+            disabled
+          {{/unless}}
+
+          title="{{#if canUseConsumable}}{{localize "SEPTARIS.Consumable.Use"}}{{else}}{{localize "SEPTARIS.Consumable.Empty"}}{{/if}}"
+
+          aria-label="{{localize "SEPTARIS.Consumable.Use"}}"
+        >
+          <i
+            class="fa-solid fa-flask"
+            aria-hidden="true"
+          ></i>
+        </button>
+
+      {{/if}}
+
+    {{/if}}
     {{#if canAttack}}
 
       {{#if canManageItems}}

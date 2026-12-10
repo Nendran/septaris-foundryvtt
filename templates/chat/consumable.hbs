@@ -1,0 +1,60 @@
+<div class="septaris-consumable-card">
+
+  <header class="septaris-consumable-header">
+
+    <img
+      src="{{img}}"
+      alt=""
+      width="40"
+      height="40"
+    />
+
+    <div>
+
+      <strong class="septaris-consumable-name">{{name}}</strong>
+
+      <div class="septaris-consumable-subtitle">
+        {{localize "SEPTARIS.Consumable.Used"}}
+      </div>
+
+    </div>
+
+  </header>
+
+  <div class="septaris-consumable-body">
+
+    <p>
+      <strong>
+        {{localize "SEPTARIS.Item.Field.ActionType"}} :
+      </strong>
+
+      {{localize actionType}}
+    </p>
+
+    {{#if effect}}
+
+      <section class="septaris-consumable-effect">
+
+        <strong>
+          {{localize "SEPTARIS.Item.Field.Effect"}}
+        </strong>
+
+        <div>
+          {{{effect}}}
+        </div>
+
+      </section>
+
+    {{/if}}
+
+  </div>
+
+  <footer class="septaris-consumable-footer">
+
+    {{localize "SEPTARIS.Consumable.RemainingQuantity"}} :
+
+    <strong>{{remainingQuantity}}</strong>
+
+  </footer>
+
+</div>
