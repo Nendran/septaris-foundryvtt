@@ -258,5 +258,11 @@
   "SEPTARIS.Ability.Used": "Aptitude utilisée",
   "SEPTARIS.Ability.Confirm": "Confirmer l'utilisation de cette aptitude ? Les conditions, les coûts et les ressources d'action doivent être vérifiés manuellement.",
   "SEPTARIS.Ability.InvalidConfiguration": "Cette aptitude ne peut pas être activée. Vérifiez son mode de fonctionnement et sa ressource d'action.",
-  "SEPTARIS.Ability.ManualApplication": "Effets et ressources à gérer manuellement."
+  "SEPTARIS.Ability.ManualApplication": "Effets et ressources à gérer manuellement.",
+  "SEPTARIS.Action.Use": "Utiliser l'action",
+  "SEPTARIS.Action.Used": "Action utilisée",
+  "SEPTARIS.Action.Confirm": "Confirmer l'utilisation de cette action ?",
+  "SEPTARIS.Action.InvalidConfiguration": "Cette action possède une configuration invalide.",
+  "SEPTARIS.Action.ConfigurationChanged": "La configuration de l'action a changé. Relancez son utilisation.",
+  "SEPTARIS.Action.ManualApplication": "Ressources d'action et effets particuliers à gérer manuellement."
 }

@@ -1,0 +1,92 @@
+<div class="septaris-item-use-card">
+
+  <header class="septaris-item-use-header">
+
+    <img
+      src="{{img}}"
+      alt=""
+      width="40"
+      height="40"
+    />
+
+    <div>
+
+      <strong class="septaris-item-use-name">
+        {{name}}
+      </strong>
+
+      <div class="septaris-item-use-subtitle">
+        {{localize "SEPTARIS.Action.Used"}}
+      </div>
+
+    </div>
+
+  </header>
+
+  <div class="septaris-item-use-body">
+
+    <p>
+      <strong>
+        {{localize "SEPTARIS.Item.Field.ActionType"}} :
+      </strong>
+
+      {{localize actionType}}
+    </p>
+
+    <p>
+      <strong>
+        {{localize "SEPTARIS.Item.Field.Resolution"}} :
+      </strong>
+
+      {{localize resolution}}
+    </p>
+
+    {{#if condition}}
+
+      <section class="septaris-item-use-effect">
+
+        <strong>
+          {{localize "SEPTARIS.Item.Field.Condition"}}
+        </strong>
+
+        <div>
+          {{{condition}}}
+        </div>
+
+      </section>
+
+    {{/if}}
+
+    <section class="septaris-item-use-effect">
+
+      <strong>
+        {{localize "SEPTARIS.Item.Field.Effect"}}
+      </strong>
+
+      <div>
+
+        {{#if effect}}
+
+          {{{effect}}}
+
+        {{else}}
+
+          {{localize "SEPTARIS.Item.Unspecified"}}
+
+        {{/if}}
+
+      </div>
+
+    </section>
+
+  </div>
+
+  <footer class="septaris-item-use-footer">
+
+    <span>
+      {{localize "SEPTARIS.Action.ManualApplication"}}
+    </span>
+
+  </footer>
+
+</div>

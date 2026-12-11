@@ -146,6 +146,35 @@
 
   <div class="actor-item-controls">
 
+    {{#if isAction}}
+
+      {{#if canManageItems}}
+
+        <button
+          type="button"
+          class="actor-item-action-button"
+          data-item-command="use-action"
+
+          {{#unless canUseAction}}
+            disabled
+          {{/unless}}
+
+          title="{{#if canUseAction}}{{localize "SEPTARIS.Action.Use"}}{{else}}{{localize "SEPTARIS.Action.InvalidConfiguration"}}{{/if}}"
+
+          aria-label="{{localize "SEPTARIS.Action.Use"}}"
+        >
+
+          <i
+            class="fa-solid fa-play"
+            aria-hidden="true"
+          ></i>
+
+        </button>
+
+      {{/if}}
+
+    {{/if}}
+
     {{#if isActivatableAbility}}
 
       {{#if canManageItems}}
@@ -248,6 +277,62 @@
     {{/if}}
 
   </div>
+
+  {{#if actionDetails}}
+
+    <details class="actor-ability-details">
+
+      <summary class="actor-ability-details-header">
+
+        {{localize "SEPTARIS.Ability.Details"}}
+
+      </summary>
+
+      <div class="actor-ability-details-body">
+
+        {{#if actionDetails.condition}}
+
+          <section class="actor-ability-section">
+
+            <div class="actor-ability-section-label">
+              {{localize "SEPTARIS.Item.Field.Condition"}}
+            </div>
+
+            <div class="actor-ability-section-content">
+              {{{actionDetails.condition}}}
+            </div>
+
+          </section>
+
+        {{/if}}
+
+        <section class="actor-ability-section">
+
+          <div class="actor-ability-section-label">
+            {{localize "SEPTARIS.Item.Field.Effect"}}
+          </div>
+
+          <div class="actor-ability-section-content">
+
+            {{#if actionDetails.effect}}
+
+              {{{actionDetails.effect}}}
+
+            {{else}}
+
+              {{localize "SEPTARIS.Item.Unspecified"}}
+
+            {{/if}}
+
+          </div>
+
+        </section>
+
+      </div>
+
+    </details>
+
+  {{/if}}
 
   
   {{#if abilityDetails}}

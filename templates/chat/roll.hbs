@@ -35,6 +35,70 @@
     {{/if}}
   </header>
 
+  {{#if actionContext}}
+
+    <section class="roll-card__action-context">
+
+      <div class="roll-card__action-context-name">
+        {{actionContext.name}}
+      </div>
+
+      <div class="septaris-item-use-body">
+
+        <p>
+
+          <strong>
+            {{localize "SEPTARIS.Item.Field.ActionType"}} :
+          </strong>
+
+          {{localize actionContext.actionType}}
+
+        </p>
+
+        {{#if actionContext.condition}}
+
+          <section class="septaris-item-use-effect">
+
+            <strong>
+              {{localize "SEPTARIS.Item.Field.Condition"}}
+            </strong>
+
+            <div>
+              {{{actionContext.condition}}}
+            </div>
+
+          </section>
+
+        {{/if}}
+
+        {{#if actionContext.effect}}
+
+          <section class="septaris-item-use-effect">
+
+            <strong>
+              {{localize "SEPTARIS.Item.Field.Effect"}}
+            </strong>
+
+            <div>
+              {{{actionContext.effect}}}
+            </div>
+
+          </section>
+
+        {{/if}}
+
+        <div class="roll-card__action-context-note">
+
+          {{localize "SEPTARIS.Action.ManualApplication"}}
+
+        </div>
+
+      </div>
+
+    </section>
+
+  {{/if}}
+
   {{#if (eq rollType "attack")}}
 
     <div class="roll-card__weapon">

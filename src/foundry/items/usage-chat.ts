@@ -2,7 +2,7 @@ import { SYSTEM_PATH } from "../constants.js";
 
 import { getDefaultRollMessageMode } from "../rolls/chat-message-modes.js";
 
-export type ItemUsageTemplate = "consumable" | "ability";
+export type ItemUsageTemplate = "consumable" | "ability" | "action";
 
 export async function publishItemUsage(
   actor: foundry.documents.Actor,

@@ -511,3 +511,27 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* =========================================
+   Generic action context
+   ========================================= */
+
+.roll-card__action-context {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--color-border-light-2, #8885);
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+
+.roll-card__action-context-name {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.roll-card__action-context-note {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}

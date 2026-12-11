@@ -18,6 +18,7 @@ import {
   type AttackMetadata,
   isAttackFeatDie,
 } from "../combat/attack-metadata.js";
+import type { ActionUsageDetails } from "../items/actions.js";
 import {
   getAvailableWeapons,
   getInitialWeaponSelection,
@@ -33,6 +34,12 @@ export type RollType = "default" | "attack";
 
 export interface AttackRollOptions {
   weaponUuid?: string | null;
+
+  action?: {
+    name: string;
+
+    prepare: () => Promise<ActionUsageDetails | null>;
+  };
 }
 
 export const roll = async (
@@ -152,6 +159,7 @@ export const roll = async (
   // ------------------------------------------------
 
   const dialog = new SeptarisRollDialog({
+    ...(attackOptions.action ? { title: attackOptions.action.name } : {}),
     characteristics: currentSystem.characteristicsModifiers,
 
     skills: currentSystem.skills,
@@ -303,6 +311,18 @@ export const roll = async (
     damageBonus = rollOptions.damageBonus;
   }
 
+  // --------------------------------------------------
+  // Revalidation de l'action générique
+  // --------------------------------------------------
+
+  const actionContext = attackOptions.action
+    ? await attackOptions.action.prepare()
+    : null;
+
+  if (attackOptions.action && !actionContext) {
+    return;
+  }
+
   // ------------------------------------------------
   // Modificateurs du jet
   // ------------------------------------------------
@@ -442,6 +462,8 @@ export const roll = async (
   const templateData = {
     actorName: actor.name,
     actorImg: actor.img,
+
+    ...(actionContext ? { actionContext } : {}),
 
     characteristic: rollOptions.characteristic,
     skill: rollOptions.skill,

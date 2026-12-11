@@ -3,8 +3,13 @@ import type { HandlebarsRenderOptions } from "@client/applications/api/_module.m
 import type { CharacterData } from "../data/actor/character.js";
 import type { NPCData } from "../data/actor/npc.js";
 import type { SkillKey } from "../data/actor/shared-fields.js";
+import { ActionResolutions, ItemTypes } from "../data/item/types.js";
 import { SYSTEM_PATH } from "../foundry/constants.js";
 import { prepareAbilityDetails } from "../foundry/items/abilities.js";
+import {
+  prepareActionDetails,
+  prepareActionUsage,
+} from "../foundry/items/actions.js";
 import {
   notifyEquipmentFailure,
   toggleItemEquipment,
@@ -25,6 +30,7 @@ import {
   canActivateAbility,
   getAbilityUsageAction,
 } from "../rules/item/ability.js";
+import { getActionUsage } from "../rules/item/action.js";
 import { getConsumableQuantity } from "../rules/item/consumable.js";
 
 import { readItemSystem } from "../rules/item/equipment.js";
@@ -101,6 +107,8 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
 
   private activatingAbilities = new Set<string>();
 
+  private usingActions = new Set<string>();
+
   // ------------------------------------------------
   // Permissions et type d'acteur
   // ------------------------------------------------
@@ -145,6 +153,10 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
       inventory.abilityGroups.map((group) => this.prepareAbilityGroup(group)),
     );
 
+    const actionGroups = await Promise.all(
+      inventory.actionGroups.map((group) => this.prepareActionGroup(group)),
+    );
+
     const prepareGroupState = (groups: ItemGroup[]) =>
       groups.map((group) => ({
         ...group,
@@ -168,7 +180,7 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
 
         abilityGroups: prepareGroupState(abilityGroups),
 
-        actionGroups: prepareGroupState(inventory.actionGroups),
+        actionGroups: prepareGroupState(actionGroups),
       },
     };
   }
@@ -320,6 +332,7 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
           case "toggle-equipment":
           case "consume":
           case "activate-ability":
+          case "use-action":
           case "attack-item": {
             const row = control.closest<HTMLElement>("[data-item-id]");
 
@@ -346,6 +359,10 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
 
               case "activate-ability":
                 await this.activateActorAbility(itemId);
+                break;
+
+              case "use-action":
+                await this.useActorAction(itemId);
                 break;
 
               case "attack-item":
@@ -740,6 +757,31 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
     };
   }
 
+  private async prepareActionGroup(group: ItemGroup) {
+    if (group.type !== ItemTypes.ACTION) {
+      return group;
+    }
+
+    const items = await Promise.all(
+      group.items.map(async (row) => {
+        const item = this.getActorItem(row.id);
+
+        if (!item) return row;
+
+        return {
+          ...row,
+
+          actionDetails: await prepareActionDetails(item, item.isOwner),
+        };
+      }),
+    );
+
+    return {
+      ...group,
+      items,
+    };
+  }
+
   // --------------------------------------------------
   // Activation des aptitudes
   // --------------------------------------------------
@@ -815,6 +857,121 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
       });
     } finally {
       this.activatingAbilities.delete(itemId);
+    }
+  }
+
+  private getUsableAction(itemId: string) {
+    if (!this.canManageItems) {
+      return null;
+    }
+
+    const item = this.getActorItem(itemId);
+
+    if (!item?.isOwner) {
+      return null;
+    }
+
+    const usage = getActionUsage(item);
+
+    if (!usage) {
+      ui.notifications.warn("SEPTARIS.Action.InvalidConfiguration", {
+        localize: true,
+      });
+
+      return null;
+    }
+
+    return {
+      item,
+      usage,
+    };
+  }
+
+  // --------------------------------------------------
+  // Utilisation des actions
+  // --------------------------------------------------
+
+  private async useActorAction(itemId: string): Promise<void> {
+    if (!this.canManageItems) return;
+
+    if (this.usingActions.has(itemId)) {
+      return;
+    }
+
+    this.usingActions.add(itemId);
+
+    try {
+      const initial = this.getUsableAction(itemId);
+
+      if (!initial) return;
+
+      const { item, usage } = initial;
+
+      // Revérification après confirmation ou résolution.
+
+      const prepare = async () => {
+        const current = this.getUsableAction(itemId);
+
+        if (!current) return null;
+
+        if (
+          current.usage.resolution !== usage.resolution ||
+          current.usage.actionType !== usage.actionType
+        ) {
+          ui.notifications.warn("SEPTARIS.Action.ConfigurationChanged", {
+            localize: true,
+          });
+
+          return null;
+        }
+
+        return prepareActionUsage(current.item, current.usage);
+      };
+
+      // ------------------------------------------------
+      // Action sans résolution
+      // ------------------------------------------------
+
+      if (usage.resolution === ActionResolutions.NONE) {
+        const confirmed = await DialogV2.confirm({
+          window: {
+            title: game.i18n.localize("SEPTARIS.Action.Use"),
+          },
+
+          content: game.i18n.localize("SEPTARIS.Action.Confirm"),
+
+          rejectClose: false,
+          modal: true,
+        });
+
+        if (confirmed !== true) return;
+
+        const details = await prepare();
+
+        if (!details) return;
+
+        await publishItemUsage(this.document, "action", {
+          ...details,
+        });
+
+        return;
+      }
+
+      // ------------------------------------------------
+      // Test ou attaque
+      // ------------------------------------------------
+
+      const rollType =
+        usage.resolution === ActionResolutions.ATTACK ? "attack" : "default";
+
+      await roll(this.document.system, this.withFeatDie, rollType, {
+        action: {
+          name: item.name,
+          prepare,
+        },
+      });
+    } finally {
+      this.usingActions.delete(itemId);
     }
   }
 }

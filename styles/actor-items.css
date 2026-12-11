@@ -420,3 +420,8 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+.septaris-actor-items .actor-item-action-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
