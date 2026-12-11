@@ -247,9 +247,16 @@ globalThis.ChatMessage = {
   },
 };
 
+const enrichCalls = [];
+
 globalThis.foundry.applications.ux = {
   TextEditor: {
-    async enrichHTML(content) {
+    async enrichHTML(content, options) {
+      enrichCalls.push({
+        content,
+        options,
+      });
+
       return content;
     },
   },
@@ -2287,5 +2294,592 @@ describe("Acteurs — Interface des consommables", () => {
     assert.ok(template.includes("{{{effect}}}"));
     assert.ok(template.includes("{{localize actionType}}"));
     assert.ok(template.includes("{{remainingQuantity}}"));
+  });
+});
+
+// --------------------------------------------------
+// Helpers spécifiques aux aptitudes
+// --------------------------------------------------
+
+function createAbilitySheet({
+  activation = "active",
+  actionType = "major",
+  itemOwner = true,
+  itemType = "ability",
+  system = {},
+  ...options
+} = {}) {
+  const itemUpdates = [];
+
+  chatMessages.length = 0;
+  renderedTemplates.length = 0;
+  appliedChatModes.length = 0;
+  enrichCalls.length = 0;
+
+  chatMode = "public";
+  chatHandler = async () => ({ id: "chat-test" });
+
+  const item = new MockItem({
+    type: itemType,
+    name: "Aptitude de test",
+    isOwner: itemOwner,
+
+    system: {
+      activation,
+      actionType,
+
+      cost: 8,
+      usageCost: "Une ressource de test",
+
+      condition: "<p>Condition de test.</p>",
+      effect: "<p>Effet de test.</p>",
+
+      ...system,
+    },
+  });
+
+  const context = createSheet({
+    ...options,
+    items: [item],
+  });
+
+  item.parent = context.actor;
+
+  item.update = async (data) => {
+    itemUpdates.push(structuredClone(data));
+
+    return item;
+  };
+
+  return {
+    ...context,
+    item,
+    itemUpdates,
+    root: attachListeners(context.sheet),
+  };
+}
+
+describe("Acteurs — Consultation des aptitudes", () => {
+  for (const type of ["character", "npc"]) {
+    for (const [activation, actionType, groupId] of [
+      ["passive", "none", "passiveAbilities"],
+      ["active", "major", "activeAbilities"],
+      ["reaction", "reaction", "reactionAbilities"],
+    ]) {
+      it(`prépare les détails ${activation} pour ${type}`, async () => {
+        const { sheet, item } = createAbilitySheet({
+          type,
+          activation,
+          actionType,
+        });
+
+        const context = await sheet._prepareContext({});
+
+        const group = context.inventory.abilityGroups.find(
+          (entry) => entry.id === groupId,
+        );
+
+        const row = group.items.find((entry) => entry.id === item.id);
+
+        assert.equal(row.abilityDetails.condition, "<p>Condition de test.</p>");
+
+        assert.equal(row.abilityDetails.effect, "<p>Effet de test.</p>");
+
+        assert.deepEqual(row.abilityDetails.properties, [
+          {
+            label: "SEPTARIS.Item.Field.UsageCost",
+            value: "Une ressource de test",
+          },
+        ]);
+      });
+    }
+  }
+
+  it("permet la consultation en lecture seule", async () => {
+    const { sheet } = createAbilitySheet({
+      editable: false,
+      isOwner: false,
+      itemOwner: false,
+    });
+
+    const context = await sheet._prepareContext({});
+
+    const group = context.inventory.abilityGroups.find(
+      (entry) => entry.id === "activeAbilities",
+    );
+
+    assert.equal(context.canManageItems, false);
+    assert.ok(group.items[0].abilityDetails);
+
+    assert.equal(enrichCalls.length, 2);
+
+    for (const call of enrichCalls) {
+      assert.equal(call.options.secrets, false);
+    }
+  });
+
+  it("respecte les permissions de lecture des sections secrètes", async () => {
+    const { sheet, item } = createAbilitySheet();
+
+    await sheet._prepareContext({});
+
+    assert.equal(enrichCalls.length, 2);
+
+    for (const call of enrichCalls) {
+      assert.equal(call.options.secrets, true);
+      assert.equal(call.options.relativeTo, item);
+    }
+  });
+});
+
+describe("Acteurs — Activation des aptitudes", () => {
+  for (const type of ["character", "npc"]) {
+    for (const [activation, actionType] of [
+      ["active", "major"],
+      ["active", "minor"],
+      ["active", "movement"],
+      ["reaction", "reaction"],
+    ]) {
+      it(`active une aptitude ${activation}/${actionType} pour ${type}`, async () => {
+        const { root, item, itemUpdates, updates, created, deleted } =
+          createAbilitySheet({
+            type,
+            activation,
+            actionType,
+          });
+
+        const original = structuredClone(item.system);
+
+        await dispatchItemCommand(root, "activate-ability", {
+          itemId: item.id,
+        });
+
+        assert.equal(confirmCalls.length, 1);
+        assert.equal(chatMessages.length, 1);
+
+        assert.deepEqual(item.system, original);
+
+        assert.deepEqual(itemUpdates, []);
+        assert.deepEqual(updates, []);
+        assert.deepEqual(created, []);
+        assert.deepEqual(deleted, []);
+        assert.deepEqual(rollCalls, []);
+      });
+    }
+  }
+
+  for (const [activation, actionType] of [
+    ["passive", "none"],
+    ["active", "none"],
+    ["active", "reaction"],
+    ["reaction", "major"],
+    ["unknown", "major"],
+  ]) {
+    it(`refuse une aptitude ${activation}/${actionType}`, async () => {
+      const { root, item } = createAbilitySheet({
+        activation,
+        actionType,
+      });
+
+      await dispatchItemCommand(root, "activate-ability", {
+        itemId: item.id,
+      });
+
+      assert.deepEqual(confirmCalls, []);
+      assert.deepEqual(chatMessages, []);
+
+      assert.ok(
+        notifications.some(
+          ({ message }) => message === "SEPTARIS.Ability.InvalidConfiguration",
+        ),
+      );
+    });
+  }
+
+  it("refuse l'activation d'un Item non aptitude", async () => {
+    const { root, item } = createAbilitySheet({
+      itemType: "equipment",
+    });
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(confirmCalls, []);
+    assert.deepEqual(chatMessages, []);
+  });
+
+  it("ignore un Item introuvable", async () => {
+    const { root } = createAbilitySheet();
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: "unknown",
+    });
+
+    assert.deepEqual(confirmCalls, []);
+    assert.deepEqual(chatMessages, []);
+  });
+
+  it("ne publie rien lorsque la confirmation est annulée", async () => {
+    const { root, item } = createAbilitySheet();
+
+    confirmHandler = async () => false;
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    assert.equal(confirmCalls.length, 1);
+    assert.deepEqual(chatMessages, []);
+  });
+});
+
+describe("Acteurs — Sécurité de l'activation", () => {
+  for (const options of [
+    { editable: false },
+    { isOwner: false },
+    { itemOwner: false },
+  ]) {
+    it(`refuse une activation sans permission : ${JSON.stringify(options)}`, async () => {
+      const { root, item } = createAbilitySheet(options);
+
+      await dispatchItemCommand(root, "activate-ability", {
+        itemId: item.id,
+      });
+
+      assert.deepEqual(confirmCalls, []);
+      assert.deepEqual(chatMessages, []);
+    });
+  }
+
+  it("revérifie les permissions de l'acteur après confirmation", async () => {
+    const { root, sheet, item } = createAbilitySheet();
+
+    confirmHandler = async () => {
+      sheet.isEditable = false;
+
+      return true;
+    };
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(chatMessages, []);
+  });
+
+  it("revérifie les permissions de l'Item après confirmation", async () => {
+    const { root, item } = createAbilitySheet();
+
+    confirmHandler = async () => {
+      item.isOwner = false;
+
+      return true;
+    };
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(chatMessages, []);
+  });
+
+  it("ignore une aptitude supprimée pendant la confirmation", async () => {
+    const { root, item, collection } = createAbilitySheet();
+
+    confirmHandler = async () => {
+      collection.delete(item.id);
+
+      return true;
+    };
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(chatMessages, []);
+  });
+
+  it("revérifie le mode de fonctionnement après confirmation", async () => {
+    const { root, item } = createAbilitySheet();
+
+    confirmHandler = async () => {
+      item.system.activation = "passive";
+      item.system.actionType = "none";
+
+      return true;
+    };
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(chatMessages, []);
+  });
+
+  it("relit la ressource d'action après confirmation", async () => {
+    const { root, item } = createAbilitySheet();
+
+    confirmHandler = async () => {
+      item.system.actionType = "minor";
+
+      return true;
+    };
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    assert.equal(chatMessages.length, 1);
+
+    assert.equal(
+      renderedTemplates[0].data.actionType,
+      "SEPTARIS.Item.ActionType.minor",
+    );
+  });
+});
+
+describe("Acteurs — Verrouillage des aptitudes", () => {
+  it("empêche deux activations simultanées de la même aptitude", async () => {
+    const { root, item } = createAbilitySheet();
+
+    const { promise, resolve } = Promise.withResolvers();
+
+    confirmHandler = () => promise;
+
+    const first = dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    const second = dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    resolve(true);
+
+    await Promise.all([first, second]);
+
+    assert.equal(confirmCalls.length, 1);
+    assert.equal(chatMessages.length, 1);
+  });
+
+  it("libère le verrou après annulation", async () => {
+    const { root, item } = createAbilitySheet();
+
+    confirmHandler = async () => false;
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    confirmHandler = async () => true;
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    assert.equal(confirmCalls.length, 2);
+    assert.equal(chatMessages.length, 1);
+  });
+
+  it("autorise deux utilisations successives", async () => {
+    const { root, item } = createAbilitySheet();
+
+    for (let index = 0; index < 2; index++) {
+      await dispatchItemCommand(root, "activate-ability", {
+        itemId: item.id,
+      });
+    }
+
+    assert.equal(confirmCalls.length, 2);
+    assert.equal(chatMessages.length, 2);
+  });
+});
+
+describe("Acteurs — Messages d'utilisation des aptitudes", () => {
+  it("transmet les informations d'utilisation au template", async () => {
+    const { root, item } = createAbilitySheet({
+      activation: "reaction",
+      actionType: "reaction",
+
+      system: {
+        trigger: "Déclencheur de test",
+        frequency: "Une fois par cycle",
+        duration: "Un cycle",
+      },
+    });
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(renderedTemplates, [
+      {
+        path: "systems/septaris/templates/chat/ability.hbs",
+
+        data: {
+          name: "Aptitude de test",
+          img: "icons/svg/item-bag.svg",
+
+          activation: "SEPTARIS.Item.Activation.reaction",
+
+          actionType: "SEPTARIS.Item.ActionType.reaction",
+
+          condition: "<p>Condition de test.</p>",
+          effect: "<p>Effet de test.</p>",
+
+          properties: [
+            {
+              label: "SEPTARIS.Item.Field.Trigger",
+              value: "Déclencheur de test",
+            },
+            {
+              label: "SEPTARIS.Item.Field.UsageCost",
+              value: "Une ressource de test",
+            },
+            {
+              label: "SEPTARIS.Item.Field.Frequency",
+              value: "Une fois par cycle",
+            },
+            {
+              label: "SEPTARIS.Item.Field.Duration",
+              value: "Un cycle",
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("respecte le mode de visibilité configuré", async () => {
+    const { root, item } = createAbilitySheet();
+
+    chatMode = "blind";
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(appliedChatModes, ["blind"]);
+    assert.equal(chatMessages.length, 1);
+  });
+
+  it("demande l'exclusion des sections secrètes dans le chat", async () => {
+    const { root, item } = createAbilitySheet();
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    assert.equal(enrichCalls.length, 2);
+
+    for (const call of enrichCalls) {
+      assert.equal(call.options.secrets, false);
+      assert.equal(call.options.relativeTo, item);
+    }
+  });
+
+  it("signale un échec de publication", async () => {
+    const { root, item, updates, itemUpdates } = createAbilitySheet();
+
+    chatHandler = async () => undefined;
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    assert.deepEqual(updates, []);
+    assert.deepEqual(itemUpdates, []);
+
+    assert.ok(
+      notifications.some(
+        ({ message }) => message === "SEPTARIS.Inventory.OperationFailed",
+      ),
+    );
+  });
+
+  it("libère le verrou après un échec de publication", async () => {
+    const { root, item } = createAbilitySheet();
+
+    chatHandler = async () => undefined;
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    chatHandler = async () => ({ id: "chat-test" });
+
+    await dispatchItemCommand(root, "activate-ability", {
+      itemId: item.id,
+    });
+
+    assert.equal(confirmCalls.length, 2);
+    assert.equal(chatMessages.length, 2);
+  });
+});
+
+describe("Acteurs — Interface des aptitudes", () => {
+  it("dispose d'une commande dédiée à l'activation", () => {
+    const template = readTemplate("actors/parts/item-row.hbs");
+
+    assert.ok(template.includes("{{#if isActivatableAbility}}"));
+
+    assert.match(template, /data-item-command="activate-ability"/);
+  });
+
+  it("désactive les aptitudes mal configurées", () => {
+    const template = readTemplate("actors/parts/item-row.hbs");
+
+    assert.match(
+      template,
+      /{{#unless canActivateAbility}}\s*disabled\s*{{\/unless}}/,
+    );
+  });
+
+  it("affiche les informations d'utilisation", () => {
+    const template = readTemplate("actors/parts/item-row.hbs");
+
+    assert.ok(template.includes("{{#if abilityDetails}}"));
+
+    assert.ok(template.includes("{{#each abilityDetails.properties}}"));
+
+    assert.ok(template.includes("{{{abilityDetails.condition}}}"));
+
+    assert.ok(template.includes("{{{abilityDetails.effect}}}"));
+  });
+
+  it("n'utilise plus les anciens détails passifs", () => {
+    const template = readTemplate("actors/parts/item-row.hbs");
+
+    assert.ok(!template.includes("passiveDetails"));
+  });
+
+  it("dispose d'un template de publication complet", () => {
+    const template = readTemplate("chat/ability.hbs");
+
+    assert.ok(template.includes("{{name}}"));
+    assert.ok(template.includes("{{localize activation}}"));
+    assert.ok(template.includes("{{localize actionType}}"));
+    assert.ok(template.includes("{{#each properties}}"));
+    assert.ok(template.includes("{{{condition}}}"));
+    assert.ok(template.includes("{{{effect}}}"));
+
+    assert.ok(template.includes("SEPTARIS.Ability.ManualApplication"));
+  });
+
+  it("mutualise les classes des cartes de chat", () => {
+    for (const path of ["chat/ability.hbs", "chat/consumable.hbs"]) {
+      const template = readTemplate(path);
+
+      for (const className of [
+        "septaris-item-use-card",
+        "septaris-item-use-header",
+        "septaris-item-use-name",
+        "septaris-item-use-body",
+        "septaris-item-use-footer",
+      ]) {
+        assert.ok(template.includes(className));
+      }
+    }
   });
 });

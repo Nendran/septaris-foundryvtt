@@ -682,3 +682,69 @@ describe("Inventaire — Utilisation des consommables", () => {
     assert.equal(inventory.itemCount, 1);
   });
 });
+
+describe("Inventaire — Activation des aptitudes", () => {
+  for (const [activation, actionType, group, activatable, available] of [
+    ["passive", "none", "passiveAbilities", false, false],
+    ["active", "major", "activeAbilities", true, true],
+    ["active", "minor", "activeAbilities", true, true],
+    ["active", "movement", "activeAbilities", true, true],
+    ["active", "none", "activeAbilities", true, false],
+    ["active", "reaction", "activeAbilities", true, false],
+    ["reaction", "reaction", "reactionAbilities", true, true],
+    ["reaction", "none", "reactionAbilities", true, false],
+  ]) {
+    it(`prépare une aptitude ${activation} avec ${actionType}`, () => {
+      const row = getRow(
+        createItem("ability", {
+          activation,
+          actionType,
+        }),
+        group,
+      );
+
+      assert.equal(row.isActivatableAbility, activatable);
+
+      assert.equal(row.canActivateAbility, available);
+    });
+  }
+
+  for (const [type, group, system] of [
+    ["weapon", "weapons", { weaponType: "manufactured" }],
+    ["armor", "armors", {}],
+    ["equipment", "equipment", {}],
+    ["consumable", "consumables", {}],
+    ["action", "actions-major", { actionType: "major" }],
+  ]) {
+    it(`ne permet pas d'activer un Item ${type}`, () => {
+      const row = getRow(
+        createItem(type, {
+          ...system,
+          activation: "active",
+          actionType: "major",
+        }),
+        group,
+      );
+
+      assert.equal(row.isActivatableAbility, false);
+      assert.equal(row.canActivateAbility, false);
+    });
+  }
+
+  it("ne donne ni poids ni quantité à une aptitude activable", () => {
+    const row = getRow(
+      createItem("ability", {
+        activation: "active",
+        actionType: "major",
+        weight: 5,
+        quantity: 3,
+      }),
+      "activeAbilities",
+    );
+
+    assert.equal(row.physical, false);
+    assert.equal(row.quantity, 0);
+    assert.equal(row.totalWeight, 0);
+    assert.equal(row.canActivateAbility, true);
+  });
+});
