@@ -106,8 +106,27 @@ const contracts = {
 
   ability: {
     label: "TYPES.Item.ability",
+
     htmlFields: ["description", "requirements", "condition", "effect"],
-    fields: ["cost", "activation", "actionType"],
+
+    fields: [
+      "cost",
+      "visibility",
+      "rarity",
+      "unlockCondition",
+      "activation",
+      "actionType",
+      "trigger",
+      "usageCost",
+      "frequency",
+      "target",
+      "effectRange",
+      "area",
+      "duration",
+      "specialResolution",
+      "marginInteraction",
+      "stackingExceptions",
+    ],
   },
 
   action: {
@@ -365,7 +384,13 @@ describe("Item — Contexte de rendu", () => {
       attackType: ["melee", "ranged", "both"],
       handedness: ["0", "1", "2"],
       armorType: ["armor", "shield", "other"],
-      activation: ["passive", "active"],
+      activation: ["passive", "active", "reaction"],
+
+      visibility: ["unspecified", "public", "private"],
+
+      rarity: ["unspecified", "common", "rare", "epic", "unique"],
+
+      abilityActionType: ["none"],
       actionType: ["none", "major", "minor", "movement", "reaction"],
       resolution: ["none", "test", "attack"],
     };
@@ -905,4 +930,54 @@ describe("Item — Templates d'équipement", () => {
       assert.ok(translations[key].trim().length > 0);
     }
   });
+});
+
+describe("Item — Configuration des aptitudes", () => {
+  for (const [activation, expected] of [
+    ["passive", ["none"]],
+    ["active", ["none", "major", "minor", "movement"]],
+    ["reaction", ["reaction"]],
+  ]) {
+    it(`prépare les ressources compatibles avec ${activation}`, async () => {
+      const { sheet } = createSheet("ability", {
+        activation,
+      });
+
+      const context = await sheet._prepareContext({});
+
+      assert.deepEqual(
+        Object.keys(context.choices.abilityActionType),
+        expected,
+      );
+    });
+  }
+
+  for (const [activation, actionType, expected] of [
+    ["passive", "major", "none"],
+    ["reaction", "minor", "reaction"],
+    ["active", "reaction", "none"],
+    ["active", "major", "major"],
+    ["active", "minor", "minor"],
+    ["active", "movement", "movement"],
+  ]) {
+    it(`normalise ${activation} avec ${actionType}`, () => {
+      const { sheet } = createSheet("ability");
+
+      const formData = new Map([
+        ["system.activation", activation],
+        ["system.actionType", actionType],
+        ["system.cost", 8],
+        ["system.usageCost", "Une ressource de test"],
+      ]);
+
+      const result = sheet._prepareSubmitData({}, createForm(), formData);
+
+      assert.equal(result["system.activation"], activation);
+      assert.equal(result["system.actionType"], expected);
+
+      assert.equal(result["system.cost"], 8);
+
+      assert.equal(result["system.usageCost"], "Une ressource de test");
+    });
+  }
 });

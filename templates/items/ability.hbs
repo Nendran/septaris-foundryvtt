@@ -1,7 +1,8 @@
+
 <section class="item-type-body ability">
 
   <h3 class="item-section-title">
-    {{localize "SEPTARIS.Item.Properties"}}
+    {{localize "SEPTARIS.Ability.Identity"}}
   </h3>
 
   <div class="item-properties-grid">
@@ -20,6 +21,61 @@
     </label>
 
     <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Visibility"}}</span>
+
+      <select name="system.visibility">
+        {{selectOptions
+          choices.visibility
+          selected=system.visibility
+          localize=true
+        }}
+      </select>
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Rarity"}}</span>
+
+      <select name="system.rarity">
+        {{selectOptions
+          choices.rarity
+          selected=system.rarity
+          localize=true
+        }}
+      </select>
+    </label>
+
+  </div>
+
+  {{> "systems/septaris/templates/items/item-rich-text.hbs"
+    label="SEPTARIS.Item.Field.Description"
+    fieldName="system.description"
+    value=system.description
+    enriched=enriched.description
+  }}
+
+  <label class="item-field">
+    <span>{{localize "SEPTARIS.Item.Field.UnlockCondition"}}</span>
+
+    <textarea
+      name="system.unlockCondition"
+      rows="2"
+    >{{system.unlockCondition}}</textarea>
+  </label>
+
+  {{> "systems/septaris/templates/items/item-rich-text.hbs"
+    label="SEPTARIS.Item.Field.Requirements"
+    fieldName="system.requirements"
+    value=system.requirements
+    enriched=enriched.requirements
+  }}
+
+  <h3 class="item-section-title">
+    {{localize "SEPTARIS.Ability.Functioning"}}
+  </h3>
+
+  <div class="item-properties-grid">
+
+    <label class="item-field">
       <span>{{localize "SEPTARIS.Item.Field.Activation"}}</span>
 
       <select name="system.activation">
@@ -36,7 +92,7 @@
 
       <select name="system.actionType">
         {{selectOptions
-          choices.actionType
+          choices.abilityActionType
           selected=system.actionType
           localize=true
         }}
@@ -45,19 +101,38 @@
 
   </div>
 
-  {{> "systems/septaris/templates/items/item-rich-text.hbs"
-    label="SEPTARIS.Item.Field.Description"
-    fieldName="system.description"
-    value=system.description
-    enriched=enriched.description
-  }}
+  <label class="item-field">
+    <span>{{localize "SEPTARIS.Item.Field.Trigger"}}</span>
 
-  {{> "systems/septaris/templates/items/item-rich-text.hbs"
-    label="SEPTARIS.Item.Field.Requirements"
-    fieldName="system.requirements"
-    value=system.requirements
-    enriched=enriched.requirements
-  }}
+    <textarea
+      name="system.trigger"
+      rows="2"
+    >{{system.trigger}}</textarea>
+  </label>
+
+  <div class="item-properties-grid">
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.UsageCost"}}</span>
+
+      <input
+        type="text"
+        name="system.usageCost"
+        value="{{system.usageCost}}"
+      />
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Frequency"}}</span>
+
+      <input
+        type="text"
+        name="system.frequency"
+        value="{{system.frequency}}"
+      />
+    </label>
+
+  </div>
 
   {{> "systems/septaris/templates/items/item-rich-text.hbs"
     label="SEPTARIS.Item.Field.Condition"
@@ -66,11 +141,86 @@
     enriched=enriched.condition
   }}
 
+  <h3 class="item-section-title">
+    {{localize "SEPTARIS.Ability.Effects"}}
+  </h3>
+
   {{> "systems/septaris/templates/items/item-rich-text.hbs"
     label="SEPTARIS.Item.Field.Effect"
     fieldName="system.effect"
     value=system.effect
     enriched=enriched.effect
   }}
+
+  <div class="item-properties-grid">
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Target"}}</span>
+
+      <input
+        type="text"
+        name="system.target"
+        value="{{system.target}}"
+      />
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.EffectRange"}}</span>
+
+      <input
+        type="text"
+        name="system.effectRange"
+        value="{{system.effectRange}}"
+      />
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Area"}}</span>
+
+      <input
+        type="text"
+        name="system.area"
+        value="{{system.area}}"
+      />
+    </label>
+
+    <label class="item-field">
+      <span>{{localize "SEPTARIS.Item.Field.Duration"}}</span>
+
+      <input
+        type="text"
+        name="system.duration"
+        value="{{system.duration}}"
+      />
+    </label>
+
+  </div>
+
+  <label class="item-field">
+    <span>{{localize "SEPTARIS.Item.Field.SpecialResolution"}}</span>
+
+    <textarea
+      name="system.specialResolution"
+      rows="2"
+    >{{system.specialResolution}}</textarea>
+  </label>
+
+  <label class="item-field">
+    <span>{{localize "SEPTARIS.Item.Field.MarginInteraction"}}</span>
+
+    <textarea
+      name="system.marginInteraction"
+      rows="2"
+    >{{system.marginInteraction}}</textarea>
+  </label>
+
+  <label class="item-field">
+    <span>{{localize "SEPTARIS.Item.Field.StackingExceptions"}}</span>
+
+    <textarea
+      name="system.stackingExceptions"
+      rows="2"
+    >{{system.stackingExceptions}}</textarea>
+  </label>
 
 </section>

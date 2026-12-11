@@ -112,6 +112,14 @@ const ABILITY_GROUPS: ItemGroupDefinition[] = [
       activation: AbilityActivations.ACTIVE,
     },
   },
+  {
+    id: "reactionAbilities",
+    label: "SEPTARIS.Inventory.ReactionAbilities",
+    type: ItemTypes.ABILITY,
+    initialSystem: {
+      activation: AbilityActivations.REACTION,
+    },
+  },
 ];
 
 const ACTION_GROUPS: ItemGroupDefinition[] = [

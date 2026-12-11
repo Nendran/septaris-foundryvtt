@@ -4,13 +4,17 @@ import { describe, it } from "node:test";
 
 import {
   AbilityActivations,
+  AbilityRarities,
+  AbilityVisibilities,
   ActionResolutions,
   ActionTypes,
   ArmorTypes,
   AttackTypes,
   CapabilityItemTypes,
+  getAbilityActionTypes,
   Handedness,
   ItemTypes,
+  normalizeAbilityActionType,
   PhysicalItemTypes,
   WeaponTypes,
 } from "../scripts/data/item/types.js";
@@ -109,7 +113,56 @@ describe("Item — Aptitudes", () => {
     assert.deepEqual(AbilityActivations, {
       PASSIVE: "passive",
       ACTIVE: "active",
+      REACTION: "reaction",
     });
+  });
+
+  it("définit les niveaux de visibilité", () => {
+    assert.deepEqual(AbilityVisibilities, {
+      UNSPECIFIED: "unspecified",
+      PUBLIC: "public",
+      PRIVATE: "private",
+    });
+  });
+
+  it("définit les niveaux de rareté", () => {
+    assert.deepEqual(AbilityRarities, {
+      UNSPECIFIED: "unspecified",
+      COMMON: "common",
+      RARE: "rare",
+      EPIC: "epic",
+      UNIQUE: "unique",
+    });
+  });
+
+  it("associe les ressources aux modes d'activation", () => {
+    assert.deepEqual(getAbilityActionTypes("passive"), ["none"]);
+
+    assert.deepEqual(getAbilityActionTypes("active"), [
+      "none",
+      "major",
+      "minor",
+      "movement",
+    ]);
+
+    assert.deepEqual(getAbilityActionTypes("reaction"), ["reaction"]);
+  });
+
+  it("normalise les ressources incompatibles", () => {
+    assert.equal(normalizeAbilityActionType("passive", "major"), "none");
+
+    assert.equal(normalizeAbilityActionType("reaction", "minor"), "reaction");
+
+    assert.equal(normalizeAbilityActionType("active", "reaction"), "none");
+  });
+
+  it("conserve une ressource compatible", () => {
+    for (const actionType of ["major", "minor", "movement"]) {
+      assert.equal(
+        normalizeAbilityActionType("active", actionType),
+        actionType,
+      );
+    }
   });
 });
 

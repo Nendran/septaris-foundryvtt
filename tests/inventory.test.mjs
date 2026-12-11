@@ -55,6 +55,7 @@ const contracts = [
   ["consumables", "consumable", {}],
   ["passiveAbilities", "ability", { activation: "passive" }],
   ["activeAbilities", "ability", { activation: "active" }],
+  ["reactionAbilities", "ability", { activation: "reaction" }],
   ["actions-major", "action", { actionType: "major" }],
   ["actions-minor", "action", { actionType: "minor" }],
   ["actions-movement", "action", { actionType: "movement" }],
@@ -113,7 +114,7 @@ describe("Inventaire — Classement des Item", () => {
     const inventory = prepareInventory([]);
 
     assert.equal(inventory.inventoryGroups.length, 4);
-    assert.equal(inventory.abilityGroups.length, 2);
+    assert.equal(inventory.abilityGroups.length, 3);
     assert.equal(inventory.actionGroups.length, 6);
     assert.equal(inventory.itemCount, 0);
     assert.equal(inventory.totalWeight, 0);

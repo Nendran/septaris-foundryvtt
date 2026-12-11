@@ -59,6 +59,7 @@ export type ArmorType = (typeof ArmorTypes)[keyof typeof ArmorTypes];
 export const AbilityActivations = {
   PASSIVE: "passive",
   ACTIVE: "active",
+  REACTION: "reaction",
 } as const;
 
 export type AbilityActivation =
@@ -70,6 +71,26 @@ export const ActionResolutions = {
   ATTACK: "attack",
 } as const;
 
+export const AbilityVisibilities = {
+  UNSPECIFIED: "unspecified",
+  PUBLIC: "public",
+  PRIVATE: "private",
+} as const;
+
+export type AbilityVisibility =
+  (typeof AbilityVisibilities)[keyof typeof AbilityVisibilities];
+
+export const AbilityRarities = {
+  UNSPECIFIED: "unspecified",
+  COMMON: "common",
+  RARE: "rare",
+  EPIC: "epic",
+  UNIQUE: "unique",
+} as const;
+
+export type AbilityRarity =
+  (typeof AbilityRarities)[keyof typeof AbilityRarities];
+
 export type ActionResolution =
   (typeof ActionResolutions)[keyof typeof ActionResolutions];
 
@@ -79,3 +100,37 @@ export const ActionTypes = {
 } as const;
 
 export type ActionType = (typeof ActionTypes)[keyof typeof ActionTypes];
+
+export function getAbilityActionTypes(
+  activation: unknown,
+): readonly ActionType[] {
+  switch (activation) {
+    case AbilityActivations.ACTIVE:
+      return [
+        ActionTypes.NONE,
+        ActionTypes.MAJOR,
+        ActionTypes.MINOR,
+        ActionTypes.MOVEMENT,
+      ];
+
+    case AbilityActivations.REACTION:
+      return [ActionTypes.REACTION];
+
+    default:
+      return [ActionTypes.NONE];
+  }
+}
+
+export function normalizeAbilityActionType(
+  activation: unknown,
+  actionType: unknown,
+): ActionType {
+  const allowed = getAbilityActionTypes(activation);
+
+  return (
+    allowed.find((value) => value === actionType) ??
+    (activation === AbilityActivations.REACTION
+      ? ActionTypes.REACTION
+      : ActionTypes.NONE)
+  );
+}

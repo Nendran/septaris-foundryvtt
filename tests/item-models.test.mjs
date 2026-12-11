@@ -14,6 +14,10 @@ class MockStringField extends MockField {}
 // biome-ignore lint/complexity/noStaticOnlyClass: Mock of Foundry's TypeDataModel inheritance.
 class MockTypeDataModel {
   static validateJoint() {}
+
+  static migrateData(source) {
+    return source;
+  }
 }
 globalThis.foundry = {
   abstract: {
@@ -81,6 +85,17 @@ function stringField(initial, choices) {
       nullable: false,
       initial,
       choices,
+    },
+  };
+}
+
+function descriptiveField() {
+  return {
+    field: MockStringField,
+    options: {
+      required: true,
+      nullable: false,
+      initial: "",
     },
   };
 }
@@ -204,6 +219,7 @@ const models = [
       ...sharedFields,
 
       requirements: htmlField(),
+      unlockCondition: descriptiveField(),
 
       cost: numberField({
         nullable: true,
@@ -212,13 +228,38 @@ const models = [
         initial: null,
       }),
 
-      activation: stringField("passive", ["passive", "active"]),
+      visibility: stringField("unspecified", [
+        "unspecified",
+        "public",
+        "private",
+      ]),
+
+      rarity: stringField("unspecified", [
+        "unspecified",
+        "common",
+        "rare",
+        "epic",
+        "unique",
+      ]),
+
+      activation: stringField("passive", ["passive", "active", "reaction"]),
 
       actionType: stringField("none", actionTypes),
 
-      condition: htmlField(),
+      trigger: descriptiveField(),
+      usageCost: descriptiveField(),
+      frequency: descriptiveField(),
 
+      condition: htmlField(),
       effect: htmlField(),
+
+      target: descriptiveField(),
+      effectRange: descriptiveField(),
+      area: descriptiveField(),
+      duration: descriptiveField(),
+      specialResolution: descriptiveField(),
+      marginInteraction: descriptiveField(),
+      stackingExceptions: descriptiveField(),
     },
   },
 
@@ -473,4 +514,108 @@ describe("Item — Validation conjointe de l'équipement", () => {
       });
     });
   });
+});
+
+describe("Item — Migration des aptitudes", () => {
+  it("convertit une ancienne aptitude de réaction", () => {
+    const source = {
+      activation: "active",
+      actionType: "reaction",
+      cost: 8,
+      condition: "<p>Condition.</p>",
+      effect: "<p>Effet.</p>",
+    };
+
+    const migrated = AbilityData.migrateData(source);
+
+    assert.deepEqual(migrated, {
+      activation: "reaction",
+      actionType: "reaction",
+      cost: 8,
+      condition: "<p>Condition.</p>",
+      effect: "<p>Effet.</p>",
+    });
+  });
+
+  it("conserve une aptitude active compatible", () => {
+    const source = {
+      activation: "active",
+      actionType: "major",
+      cost: 12,
+    };
+
+    const original = structuredClone(source);
+
+    assert.deepEqual(AbilityData.migrateData(source), original);
+  });
+
+  it("neutralise une ressource d'action sur une aptitude passive", () => {
+    const migrated = AbilityData.migrateData({
+      activation: "passive",
+      actionType: "minor",
+    });
+
+    assert.equal(migrated.actionType, "none");
+  });
+
+  it("associe la réaction au nouveau mode réaction", () => {
+    const migrated = AbilityData.migrateData({
+      activation: "reaction",
+    });
+
+    assert.equal(migrated.actionType, "reaction");
+  });
+
+  it("ne transforme pas deux fois une aptitude migrée", () => {
+    const source = {
+      activation: "active",
+      actionType: "reaction",
+    };
+
+    const first = AbilityData.migrateData(source);
+    const expected = structuredClone(first);
+
+    const second = AbilityData.migrateData(first);
+
+    assert.deepEqual(second, expected);
+  });
+});
+
+describe("Item — Cohérence des aptitudes", () => {
+  for (const [activation, actionType] of [
+    ["passive", "none"],
+    ["active", "none"],
+    ["active", "major"],
+    ["active", "minor"],
+    ["active", "movement"],
+    ["reaction", "reaction"],
+  ]) {
+    it(`accepte ${activation} avec ${actionType}`, () => {
+      assert.doesNotThrow(() => {
+        AbilityData.validateJoint({
+          activation,
+          actionType,
+        });
+      });
+    });
+  }
+
+  for (const [activation, actionType] of [
+    ["passive", "major"],
+    ["passive", "minor"],
+    ["passive", "movement"],
+    ["passive", "reaction"],
+    ["active", "reaction"],
+    ["reaction", "none"],
+    ["reaction", "major"],
+  ]) {
+    it(`refuse ${activation} avec ${actionType}`, () => {
+      assert.throws(() => {
+        AbilityData.validateJoint({
+          activation,
+          actionType,
+        });
+      }, /Ressource d'action incompatible/);
+    });
+  }
 });

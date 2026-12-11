@@ -93,8 +93,8 @@
   "SEPTARIS.Item.Field.ActionType": "Type d'action",
   "SEPTARIS.Item.Field.Requirements": "Prérequis",
   "SEPTARIS.Item.Field.Cost": "Coût d'acquisition (PE)",
-  "SEPTARIS.Item.Field.Activation": "Activation",
-  "SEPTARIS.Item.Field.Condition": "Conditions",
+  "SEPTARIS.Item.Field.Activation": "Mode de fonctionnement",
+  "SEPTARIS.Item.Field.Condition": "Conditions d'utilisation",
   "SEPTARIS.Item.Field.Resolution": "Mode de résolution",
 
   "SEPTARIS.Item.WeaponType.manufactured": "Manufacturée",
@@ -221,5 +221,36 @@
   "SEPTARIS.Consumable.RemainingQuantity": "Quantité restante",
   "SEPTARIS.Consumable.UpdateFailed": "Impossible de consommer cet objet.",
   "SEPTARIS.Consumable.ChatFailed": "L'objet a été consommé, mais le message n'a pas pu être publié.",
-  "SEPTARIS.Ability.Details": "Conditions et effets"
+  "SEPTARIS.Ability.Details": "Conditions et effets",
+  "SEPTARIS.Ability.Identity": "Identité et acquisition",
+  "SEPTARIS.Ability.Functioning": "Fonctionnement",
+  "SEPTARIS.Ability.Effects": "Effets",
+
+  "SEPTARIS.Item.Field.Visibility": "Visibilité",
+  "SEPTARIS.Item.Field.Rarity": "Rareté",
+  "SEPTARIS.Item.Field.UnlockCondition": "Condition de déblocage",
+  "SEPTARIS.Item.Field.Trigger": "Déclencheur",
+  "SEPTARIS.Item.Field.UsageCost": "Coût d'utilisation",
+  "SEPTARIS.Item.Field.Frequency": "Fréquence",
+  "SEPTARIS.Item.Field.Target": "Cible",
+  "SEPTARIS.Item.Field.EffectRange": "Portée",
+  "SEPTARIS.Item.Field.Area": "Zone d'effet",
+  "SEPTARIS.Item.Field.Duration": "Durée",
+  "SEPTARIS.Item.Field.SpecialResolution": "Résolution particulière",
+  "SEPTARIS.Item.Field.MarginInteraction": "Interaction avec les marges",
+  "SEPTARIS.Item.Field.StackingExceptions": "Exceptions de cumul",
+
+  "SEPTARIS.Item.Activation.reaction": "Réaction",
+
+  "SEPTARIS.Item.Visibility.unspecified": "Non renseignée",
+  "SEPTARIS.Item.Visibility.public": "Publique",
+  "SEPTARIS.Item.Visibility.private": "Privée",
+
+  "SEPTARIS.Item.Rarity.unspecified": "Non renseignée",
+  "SEPTARIS.Item.Rarity.common": "Commune",
+  "SEPTARIS.Item.Rarity.rare": "Rare",
+  "SEPTARIS.Item.Rarity.epic": "Épique",
+  "SEPTARIS.Item.Rarity.unique": "Unique",
+
+  "SEPTARIS.Inventory.ReactionAbilities": "Aptitudes de réaction"
 }

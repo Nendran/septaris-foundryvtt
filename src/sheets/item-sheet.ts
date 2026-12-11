@@ -1,13 +1,17 @@
 import type { HandlebarsRenderOptions } from "@client/applications/api/_module.mjs";
 import {
   AbilityActivations,
+  AbilityRarities,
+  AbilityVisibilities,
   ActionResolutions,
   ActionTypes,
   ArmorTypes,
   AttackTypes,
+  getAbilityActionTypes,
   Handedness,
   type ItemType,
   ItemTypes,
+  normalizeAbilityActionType,
   WeaponTypes,
 } from "../data/item/types.js";
 import { SYSTEM_PATH } from "../foundry/constants.js";
@@ -167,6 +171,20 @@ export class SeptarisItemSheet extends SeptarisItemSheetBase {
           ActionResolutions,
           "SEPTARIS.Item.Resolution",
         ),
+
+        visibility: createChoices(
+          AbilityVisibilities,
+          "SEPTARIS.Item.Visibility",
+        ),
+
+        rarity: createChoices(AbilityRarities, "SEPTARIS.Item.Rarity"),
+
+        abilityActionType: Object.fromEntries(
+          getAbilityActionTypes(system.activation).map((value) => [
+            value,
+            `SEPTARIS.Item.ActionType.${value}`,
+          ]),
+        ),
       },
     };
   }
@@ -177,7 +195,7 @@ export class SeptarisItemSheet extends SeptarisItemSheetBase {
     const [, form, formData] = args;
 
     const extendedFormData = formData as typeof formData & {
-      set(name: string, value: null | boolean): void;
+      set(name: string, value: null | boolean | string): void;
     };
 
     // ------------------------------------------------
@@ -216,6 +234,26 @@ export class SeptarisItemSheet extends SeptarisItemSheetBase {
       }
     }
 
+    // ------------------------------------------------
+    // Cohérence du mode d'une aptitude
+    // ------------------------------------------------
+
+    if (this.document.type === ItemTypes.ABILITY) {
+      const activation = formData.get("system.activation");
+
+      if (
+        activation === AbilityActivations.PASSIVE ||
+        activation === AbilityActivations.ACTIVE ||
+        activation === AbilityActivations.REACTION
+      ) {
+        const actionType = formData.get("system.actionType");
+
+        extendedFormData.set(
+          "system.actionType",
+          normalizeAbilityActionType(activation, actionType),
+        );
+      }
+    }
     return super._prepareSubmitData(...args);
   }
 
