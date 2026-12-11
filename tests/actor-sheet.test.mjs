@@ -270,6 +270,8 @@ const rollCalls = [];
 
 globalThis.__septarisTestRollCalls = rollCalls;
 
+globalThis.__septarisTestRollHandler = async () => undefined;
+
 const actorSheetUrl = new URL(
   "../scripts/sheets/actor-sheet.js",
   import.meta.url,
@@ -278,6 +280,8 @@ const actorSheetUrl = new URL(
 const mockRollUrl = `data:text/javascript,${encodeURIComponent(`
     export async function roll(...args) {
       globalThis.__septarisTestRollCalls.push(args);
+
+      return globalThis.__septarisTestRollHandler(...args);
     }
   `)}`;
 
@@ -320,6 +324,7 @@ function createSheet({
   items = [],
 } = {}) {
   rollCalls.length = 0;
+  globalThis.__septarisTestRollHandler = async () => undefined;
   confirmCalls.length = 0;
   notifications.length = 0;
 
@@ -2880,6 +2885,673 @@ describe("Acteurs — Interface des aptitudes", () => {
       ]) {
         assert.ok(template.includes(className));
       }
+    }
+  });
+});
+
+// --------------------------------------------------
+// Helpers spécifiques aux actions
+// --------------------------------------------------
+
+function createActionSheet({
+  actionType = "major",
+  resolution = "none",
+  itemOwner = true,
+  itemType = "action",
+  system = {},
+  ...options
+} = {}) {
+  const itemUpdates = [];
+
+  chatMessages.length = 0;
+  renderedTemplates.length = 0;
+  appliedChatModes.length = 0;
+  enrichCalls.length = 0;
+
+  chatMode = "public";
+  chatHandler = async () => ({ id: "chat-test" });
+
+  const item = new MockItem({
+    type: itemType,
+    name: "Action de test",
+    isOwner: itemOwner,
+
+    system: {
+      actionType,
+      resolution,
+
+      condition: "<p>Condition de test.</p>",
+      effect: "<p>Effet de test.</p>",
+
+      ...system,
+    },
+  });
+
+  const context = createSheet({
+    ...options,
+    items: [item],
+  });
+
+  item.parent = context.actor;
+
+  item.update = async (data) => {
+    itemUpdates.push(structuredClone(data));
+
+    return item;
+  };
+
+  const root = attachListeners(context.sheet);
+
+  return {
+    ...context,
+    item,
+    itemUpdates,
+    root,
+
+    use: () =>
+      dispatchItemCommand(root, "use-action", {
+        itemId: item.id,
+      }),
+  };
+}
+
+describe("Acteurs — Consultation des actions", () => {
+  for (const type of ["character", "npc"]) {
+    for (const actionType of [
+      "none",
+      "major",
+      "minor",
+      "movement",
+      "reaction",
+    ]) {
+      it(`prépare une action ${actionType} pour ${type}`, async () => {
+        const { sheet, item } = createActionSheet({
+          type,
+          actionType,
+        });
+
+        const context = await sheet._prepareContext({});
+
+        const group = context.inventory.actionGroups.find(
+          (entry) => entry.id === `actions-${actionType}`,
+        );
+
+        const row = group.items.find((entry) => entry.id === item.id);
+
+        assert.deepEqual(row.actionDetails, {
+          condition: "<p>Condition de test.</p>",
+          effect: "<p>Effet de test.</p>",
+        });
+
+        assert.equal(row.canUseAction, true);
+      });
+    }
+  }
+
+  it("permet la consultation en lecture seule", async () => {
+    const { sheet } = createActionSheet({
+      editable: false,
+      isOwner: false,
+      itemOwner: false,
+    });
+
+    const context = await sheet._prepareContext({});
+
+    const group = context.inventory.actionGroups.find(
+      (entry) => entry.id === "actions-major",
+    );
+
+    assert.equal(context.canManageItems, false);
+    assert.ok(group.items[0].actionDetails);
+
+    assert.equal(enrichCalls.length, 2);
+
+    for (const call of enrichCalls) {
+      assert.equal(call.options.secrets, false);
+    }
+  });
+
+  it("respecte les permissions de consultation des secrets", async () => {
+    const { sheet, item } = createActionSheet();
+
+    await sheet._prepareContext({});
+
+    assert.equal(enrichCalls.length, 2);
+
+    for (const call of enrichCalls) {
+      assert.equal(call.options.secrets, true);
+      assert.equal(call.options.relativeTo, item);
+    }
+  });
+
+  it("ne prépare pas de détails d'action pour une arme naturelle", async () => {
+    const { sheet } = createActionSheet({
+      itemType: "weapon",
+
+      system: {
+        weaponType: "natural",
+        quantity: 1,
+        equipped: false,
+        damage: 2,
+      },
+    });
+
+    const context = await sheet._prepareContext({});
+
+    const group = context.inventory.actionGroups.find(
+      (entry) => entry.id === "naturalWeapons",
+    );
+
+    assert.equal(group.items.length, 1);
+    assert.equal(group.items[0].actionDetails, undefined);
+    assert.equal(group.items[0].isAction, false);
+    assert.equal(enrichCalls.length, 0);
+  });
+});
+
+describe("Acteurs — Actions sans résolution", () => {
+  for (const type of ["character", "npc"]) {
+    it(`publie une action sans jet pour ${type}`, async () => {
+      const { use, item, itemUpdates, updates, created, deleted } =
+        createActionSheet({ type });
+
+      const original = structuredClone(item.system);
+
+      await use();
+
+      assert.equal(confirmCalls.length, 1);
+      assert.equal(chatMessages.length, 1);
+
+      assert.deepEqual(rollCalls, []);
+      assert.deepEqual(itemUpdates, []);
+      assert.deepEqual(updates, []);
+      assert.deepEqual(created, []);
+      assert.deepEqual(deleted, []);
+
+      assert.deepEqual(item.system, original);
+    });
+  }
+
+  it("ne publie rien après annulation", async () => {
+    const { use } = createActionSheet();
+
+    confirmHandler = async () => false;
+
+    await use();
+
+    assert.equal(confirmCalls.length, 1);
+    assert.deepEqual(chatMessages, []);
+    assert.deepEqual(rollCalls, []);
+  });
+
+  it("transmet les informations de l'action au template", async () => {
+    const { use } = createActionSheet({
+      actionType: "minor",
+    });
+
+    await use();
+
+    assert.deepEqual(renderedTemplates, [
+      {
+        path: "systems/septaris/templates/chat/action.hbs",
+
+        data: {
+          name: "Action de test",
+          img: "icons/svg/item-bag.svg",
+
+          actionType: "SEPTARIS.Item.ActionType.minor",
+          resolution: "SEPTARIS.Item.Resolution.none",
+
+          condition: "<p>Condition de test.</p>",
+          effect: "<p>Effet de test.</p>",
+        },
+      },
+    ]);
+  });
+
+  it("respecte le mode de visibilité configuré", async () => {
+    const { use } = createActionSheet();
+
+    chatMode = "blind";
+
+    await use();
+
+    assert.deepEqual(appliedChatModes, ["blind"]);
+    assert.equal(chatMessages.length, 1);
+  });
+
+  it("demande l'exclusion des secrets dans le chat", async () => {
+    const { use, item } = createActionSheet();
+
+    await use();
+
+    assert.equal(enrichCalls.length, 2);
+
+    for (const call of enrichCalls) {
+      assert.equal(call.options.secrets, false);
+      assert.equal(call.options.relativeTo, item);
+    }
+  });
+
+  it("signale un échec de publication", async () => {
+    const { use, updates, itemUpdates } = createActionSheet();
+
+    chatHandler = async () => undefined;
+
+    await use();
+
+    assert.deepEqual(updates, []);
+    assert.deepEqual(itemUpdates, []);
+
+    assert.ok(
+      notifications.some(
+        ({ message }) => message === "SEPTARIS.Inventory.OperationFailed",
+      ),
+    );
+  });
+});
+
+describe("Acteurs — Actions avec résolution", () => {
+  for (const type of ["character", "npc"]) {
+    for (const [resolution, expectedRollType] of [
+      ["test", "default"],
+      ["attack", "attack"],
+    ]) {
+      it(`lance ${resolution} pour ${type}`, async () => {
+        const { use, actor, updates, itemUpdates } = createActionSheet({
+          type,
+          resolution,
+        });
+
+        await use();
+
+        assert.equal(rollCalls.length, 1);
+
+        const [system, withFeatDie, rollType, options] = rollCalls[0];
+
+        assert.equal(system, actor.system);
+        assert.equal(withFeatDie, type === "character");
+        assert.equal(rollType, expectedRollType);
+
+        assert.equal(options.action.name, "Action de test");
+
+        assert.equal(typeof options.action.prepare, "function");
+
+        assert.equal(options.weaponUuid, undefined);
+
+        assert.deepEqual(confirmCalls, []);
+        assert.deepEqual(chatMessages, []);
+        assert.deepEqual(updates, []);
+        assert.deepEqual(itemUpdates, []);
+      });
+    }
+  }
+
+  for (const resolution of ["test", "attack"]) {
+    it(`prépare le contexte de résolution ${resolution}`, async () => {
+      const { use, item } = createActionSheet({
+        resolution,
+      });
+
+      let context;
+
+      globalThis.__septarisTestRollHandler = async (...args) => {
+        context = await args[3].action.prepare();
+      };
+
+      await use();
+
+      assert.deepEqual(context, {
+        name: "Action de test",
+        img: "icons/svg/item-bag.svg",
+
+        actionType: "SEPTARIS.Item.ActionType.major",
+
+        resolution: `SEPTARIS.Item.Resolution.${resolution}`,
+
+        condition: "<p>Condition de test.</p>",
+        effect: "<p>Effet de test.</p>",
+      });
+
+      assert.equal(enrichCalls.length, 2);
+
+      for (const call of enrichCalls) {
+        assert.equal(call.options.secrets, false);
+        assert.equal(call.options.relativeTo, item);
+      }
+    });
+  }
+
+  it("ne verrouille aucune arme pour une action d'attaque", async () => {
+    const { use } = createActionSheet({
+      resolution: "attack",
+    });
+
+    await use();
+
+    assert.equal(rollCalls.length, 1);
+    assert.equal(rollCalls[0][3].weaponUuid, undefined);
+  });
+
+  it("ne publie pas de carte supplémentaire après résolution", async () => {
+    const { use } = createActionSheet({
+      resolution: "test",
+    });
+
+    globalThis.__septarisTestRollHandler = async (...args) => {
+      await args[3].action.prepare();
+
+      return {
+        roll: { total: 15 },
+      };
+    };
+
+    await use();
+
+    assert.equal(rollCalls.length, 1);
+
+    // La publication appartient au moteur de résolution.
+    assert.deepEqual(chatMessages, []);
+    assert.deepEqual(renderedTemplates, []);
+  });
+});
+
+describe("Acteurs — Sécurité des actions", () => {
+  for (const options of [
+    { editable: false },
+    { isOwner: false },
+    { itemOwner: false },
+    { itemType: "equipment" },
+    { actionType: "invalid" },
+    { resolution: "invalid" },
+  ]) {
+    it(`refuse une utilisation invalide : ${JSON.stringify(options)}`, async () => {
+      const { use } = createActionSheet(options);
+
+      await use();
+
+      assert.deepEqual(confirmCalls, []);
+      assert.deepEqual(rollCalls, []);
+      assert.deepEqual(chatMessages, []);
+    });
+  }
+
+  it("ignore une action introuvable", async () => {
+    const { root } = createActionSheet();
+
+    await dispatchItemCommand(root, "use-action", {
+      itemId: "unknown",
+    });
+
+    assert.deepEqual(confirmCalls, []);
+    assert.deepEqual(rollCalls, []);
+    assert.deepEqual(chatMessages, []);
+  });
+
+  for (const resolution of ["none", "test", "attack"]) {
+    for (const [label, change] of [
+      [
+        "perte des permissions de modification",
+        ({ sheet }) => {
+          sheet.isEditable = false;
+        },
+      ],
+      [
+        "perte des permissions de l'Item",
+        ({ item }) => {
+          item.isOwner = false;
+        },
+      ],
+      [
+        "suppression de l'Item",
+        ({ collection, item }) => {
+          collection.delete(item.id);
+        },
+      ],
+      [
+        "changement de ressource",
+        ({ item }) => {
+          item.system.actionType = "minor";
+        },
+      ],
+      [
+        "changement de résolution",
+        ({ item }) => {
+          item.system.resolution =
+            item.system.resolution === "attack" ? "test" : "attack";
+        },
+      ],
+    ]) {
+      it(`revérifie ${label} pour ${resolution}`, async () => {
+        const context = createActionSheet({
+          resolution,
+        });
+
+        let prepared;
+
+        if (resolution === "none") {
+          confirmHandler = async () => {
+            change(context);
+
+            return true;
+          };
+        } else {
+          globalThis.__septarisTestRollHandler = async (...args) => {
+            change(context);
+
+            prepared = await args[3].action.prepare();
+          };
+        }
+
+        await context.use();
+
+        assert.deepEqual(chatMessages, []);
+        assert.deepEqual(renderedTemplates, []);
+
+        if (resolution !== "none") {
+          assert.equal(prepared, null);
+        }
+      });
+    }
+  }
+
+  it("relit les effets de l'action après confirmation", async () => {
+    const { use, item } = createActionSheet();
+
+    confirmHandler = async () => {
+      item.system.effect = "<p>Nouvel effet.</p>";
+
+      return true;
+    };
+
+    await use();
+
+    assert.equal(renderedTemplates[0].data.effect, "<p>Nouvel effet.</p>");
+  });
+
+  it("signale un changement de configuration", async () => {
+    const { use, item } = createActionSheet();
+
+    confirmHandler = async () => {
+      item.system.actionType = "minor";
+
+      return true;
+    };
+
+    await use();
+
+    assert.ok(
+      notifications.some(
+        ({ message }) => message === "SEPTARIS.Action.ConfigurationChanged",
+      ),
+    );
+
+    assert.deepEqual(chatMessages, []);
+  });
+});
+
+describe("Acteurs — Verrouillage des actions", () => {
+  for (const resolution of ["none", "test", "attack"]) {
+    it(`empêche deux utilisations simultanées pour ${resolution}`, async () => {
+      const { use } = createActionSheet({
+        resolution,
+      });
+
+      const { promise, resolve } = Promise.withResolvers();
+
+      if (resolution === "none") {
+        confirmHandler = () => promise;
+      } else {
+        globalThis.__septarisTestRollHandler = () => promise;
+      }
+
+      const first = use();
+      const second = use();
+
+      resolve(resolution === "none" ? true : undefined);
+
+      await Promise.all([first, second]);
+
+      if (resolution === "none") {
+        assert.equal(confirmCalls.length, 1);
+        assert.equal(chatMessages.length, 1);
+      } else {
+        assert.equal(rollCalls.length, 1);
+      }
+    });
+  }
+
+  it("libère le verrou après annulation", async () => {
+    const { use } = createActionSheet();
+
+    confirmHandler = async () => false;
+
+    await use();
+
+    confirmHandler = async () => true;
+
+    await use();
+
+    assert.equal(confirmCalls.length, 2);
+    assert.equal(chatMessages.length, 1);
+  });
+
+  it("libère le verrou après annulation d'une résolution", async () => {
+    const { use } = createActionSheet({
+      resolution: "test",
+    });
+
+    await use();
+    await use();
+
+    assert.equal(rollCalls.length, 2);
+  });
+
+  it("libère le verrou après une erreur de publication", async () => {
+    const { use } = createActionSheet();
+
+    chatHandler = async () => undefined;
+
+    await use();
+
+    chatHandler = async () => ({ id: "chat-test" });
+
+    await use();
+
+    assert.equal(confirmCalls.length, 2);
+    assert.equal(chatMessages.length, 2);
+  });
+
+  it("libère le verrou après une erreur de résolution", async () => {
+    const { use } = createActionSheet({
+      resolution: "attack",
+    });
+
+    globalThis.__septarisTestRollHandler = async () => {
+      throw new Error("Erreur de test");
+    };
+
+    await use();
+
+    globalThis.__septarisTestRollHandler = async () => undefined;
+
+    await use();
+
+    assert.equal(rollCalls.length, 2);
+
+    assert.ok(
+      notifications.some(
+        ({ message }) => message === "SEPTARIS.Inventory.OperationFailed",
+      ),
+    );
+  });
+});
+
+describe("Acteurs — Interface des actions", () => {
+  it("dispose d'une commande dédiée aux actions", () => {
+    const template = readTemplate("actors/parts/item-row.hbs");
+
+    assert.ok(template.includes("{{#if isAction}}"));
+
+    assert.match(template, /data-item-command="use-action"/);
+  });
+
+  it("désactive les actions mal configurées", () => {
+    const template = readTemplate("actors/parts/item-row.hbs");
+
+    assert.match(
+      template,
+      /{{#unless canUseAction}}\s*disabled\s*{{\/unless}}/,
+    );
+  });
+
+  it("affiche les conditions et effets", () => {
+    const template = readTemplate("actors/parts/item-row.hbs");
+
+    assert.ok(template.includes("{{#if actionDetails}}"));
+
+    assert.ok(template.includes("{{{actionDetails.condition}}}"));
+
+    assert.ok(template.includes("{{{actionDetails.effect}}}"));
+  });
+
+  it("dispose d'une carte pour les actions sans résolution", () => {
+    const template = readTemplate("chat/action.hbs");
+
+    assert.ok(template.includes("{{name}}"));
+    assert.ok(template.includes("{{localize actionType}}"));
+    assert.ok(template.includes("{{localize resolution}}"));
+    assert.ok(template.includes("{{{condition}}}"));
+    assert.ok(template.includes("{{{effect}}}"));
+
+    assert.ok(template.includes("SEPTARIS.Action.ManualApplication"));
+  });
+
+  it("intègre facultativement l'action dans la carte de résolution", () => {
+    const template = readTemplate("chat/roll.hbs");
+
+    assert.ok(template.includes("{{#if actionContext}}"));
+
+    assert.ok(template.includes("{{actionContext.name}}"));
+
+    assert.ok(template.includes("{{localize actionContext.actionType}}"));
+
+    assert.ok(template.includes("{{{actionContext.condition}}}"));
+
+    assert.ok(template.includes("{{{actionContext.effect}}}"));
+  });
+
+  it("réutilise les classes communes des cartes d'utilisation", () => {
+    const template = readTemplate("chat/action.hbs");
+
+    for (const className of [
+      "septaris-item-use-card",
+      "septaris-item-use-header",
+      "septaris-item-use-name",
+      "septaris-item-use-body",
+      "septaris-item-use-footer",
+    ]) {
+      assert.ok(template.includes(className));
     }
   });
 });

@@ -748,3 +748,73 @@ describe("Inventaire — Activation des aptitudes", () => {
     assert.equal(row.canActivateAbility, true);
   });
 });
+
+describe("Inventaire — Utilisation des actions", () => {
+  for (const actionType of ["none", "major", "minor", "movement", "reaction"]) {
+    for (const resolution of ["none", "test", "attack"]) {
+      it(`prépare une action ${actionType}/${resolution}`, () => {
+        const row = getRow(
+          createItem("action", {
+            actionType,
+            resolution,
+          }),
+          `actions-${actionType}`,
+        );
+
+        assert.equal(row.isAction, true);
+        assert.equal(row.canUseAction, true);
+        assert.equal(row.physical, false);
+        assert.equal(row.totalWeight, 0);
+        assert.equal(row.canAttack, false);
+      });
+    }
+  }
+
+  it("désactive une action dont la résolution est invalide", () => {
+    const row = getRow(
+      createItem("action", {
+        actionType: "major",
+        resolution: "invalid",
+      }),
+      "actions-major",
+    );
+
+    assert.equal(row.isAction, true);
+    assert.equal(row.canUseAction, false);
+  });
+
+  it("désactive une action sans résolution renseignée", () => {
+    const row = getRow(
+      createItem("action", {
+        actionType: "major",
+      }),
+      "actions-major",
+    );
+
+    assert.equal(row.isAction, true);
+    assert.equal(row.canUseAction, false);
+  });
+
+  for (const [type, group, system] of [
+    ["weapon", "weapons", { weaponType: "manufactured" }],
+    ["weapon", "naturalWeapons", { weaponType: "natural" }],
+    ["armor", "armors", {}],
+    ["equipment", "equipment", {}],
+    ["consumable", "consumables", {}],
+    ["ability", "activeAbilities", { activation: "active" }],
+  ]) {
+    it(`ne confond pas ${group} avec les actions`, () => {
+      const row = getRow(
+        createItem(type, {
+          ...system,
+          actionType: "major",
+          resolution: "attack",
+        }),
+        group,
+      );
+
+      assert.equal(row.isAction, false);
+      assert.equal(row.canUseAction, false);
+    });
+  }
+});

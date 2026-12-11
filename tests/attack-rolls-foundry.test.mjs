@@ -409,3 +409,313 @@ describe("Étape 2.1 — non-régression du jet générique", () => {
     assert.deepEqual(chatMessages[0].flags, {});
   });
 });
+
+function createActionRollContext({
+  name = "Action de test",
+  actionType = "major",
+  resolution = "test",
+  prepareAction,
+} = {}) {
+  const calls = [];
+
+  const context = {
+    name,
+    img: "icons/svg/item-bag.svg",
+
+    actionType: `SEPTARIS.Item.ActionType.${actionType}`,
+
+    resolution: `SEPTARIS.Item.Resolution.${resolution}`,
+
+    condition: "<p>Condition de test.</p>",
+    effect: "<p>Effet de test.</p>",
+  };
+
+  return {
+    calls,
+    context,
+
+    rollOptions: {
+      action: {
+        name,
+
+        async prepare() {
+          calls.push(true);
+
+          if (prepareAction) {
+            return prepareAction();
+          }
+
+          return context;
+        },
+      },
+    },
+  };
+}
+
+describe("Résolutions — Actions génériques avec test", () => {
+  it("affiche le nom de l'action dans le dialogue", async () => {
+    const action = createActionRollContext({
+      name: "Chercher",
+    });
+
+    prepare({
+      totals: [15],
+      response: options({
+        difficulty: 12,
+      }),
+    });
+
+    await roll(createPJ().system, false, "default", action.rollOptions);
+
+    assert.equal(openedDialogs.length, 1);
+    assert.equal(openedDialogs[0].title, "Chercher");
+  });
+
+  it("intègre l'action dans la carte de résolution", async () => {
+    const action = createActionRollContext();
+
+    prepare({
+      totals: [17],
+      response: options({
+        difficulty: 12,
+        messageMode: "gmroll",
+      }),
+    });
+
+    await roll(createPJ().system, false, "default", action.rollOptions);
+
+    const card = displayed();
+
+    assert.deepEqual(card.actionContext, action.context);
+
+    assert.equal(card.rollType, "default");
+    assert.equal(card.difficulty, 12);
+    assert.equal(card.marginLabel, 5);
+
+    assert.equal(evaluatedRolls.length, 1);
+    assert.equal(action.calls.length, 1);
+
+    assert.equal(chatMessages[0]._testMessageMode, "gmroll");
+
+    assert.deepEqual(remoteRequests, []);
+    assert.deepEqual(directUpdates, []);
+    assert.deepEqual(chatMessages[0].flags, {});
+  });
+
+  it("conserve le dé de prouesse du PJ", async () => {
+    const action = createActionRollContext();
+
+    prepare({
+      totals: [17, 10],
+      response: options({
+        difficulty: 12,
+      }),
+    });
+
+    await roll(createPJ().system, true, "default", action.rollOptions);
+
+    const card = displayed();
+
+    assert.equal(evaluatedRolls.length, 2);
+    assert.equal(card.marginLabel, 5);
+    assert.equal(card.finalMarginLabel, 10);
+
+    assert.deepEqual(card.actionContext, action.context);
+  });
+
+  it("ne lance pas de prouesse pour un PNJ", async () => {
+    const action = createActionRollContext();
+
+    prepare({
+      totals: [15],
+    });
+
+    await roll(createPNJ().system, false, "default", action.rollOptions);
+
+    assert.equal(evaluatedRolls.length, 1);
+    assert.equal(displayed().featRoll, undefined);
+  });
+});
+
+describe("Résolutions — Actions génériques avec attaque", () => {
+  it("conserve le calcul et l'application des dégâts", async () => {
+    const defender = createPNJ("Cible", 12);
+
+    const action = createActionRollContext({
+      name: "Attaque d'opportunité",
+      actionType: "reaction",
+      resolution: "attack",
+    });
+
+    prepare({
+      targets: [target(defender.actor)],
+      totals: [18],
+    });
+
+    await roll(createPJ().system, false, "attack", action.rollOptions);
+
+    const card = displayed();
+
+    assert.equal(openedDialogs[0].title, "Attaque d'opportunité");
+
+    assert.equal(openedDialogs[0].attack.weaponLocked, false);
+
+    assert.deepEqual(card.actionContext, action.context);
+
+    assert.equal(card.rollType, "attack");
+    assert.equal(card.difficulty, 12);
+    assert.equal(card.damage, 6);
+
+    assert.equal(defender.system.health.value, 4);
+
+    assert.equal(remoteRequests.length, 1);
+    assert.equal(action.calls.length, 1);
+
+    assert.deepEqual(directUpdates, []);
+
+    assert.equal(chatMessages[0].flags.septaris.attack.kind, "attack");
+
+    assert.equal(remoteRequests[0].request.messageUuid, chatMessages[0].uuid);
+  });
+
+  it("n'applique aucun dégât en cas d'échec", async () => {
+    const defender = createPNJ("Cible", 12);
+
+    const action = createActionRollContext({
+      resolution: "attack",
+    });
+
+    prepare({
+      targets: [target(defender.actor)],
+      totals: [10],
+    });
+
+    await roll(createPJ().system, false, "attack", action.rollOptions);
+
+    assert.deepEqual(displayed().actionContext, action.context);
+
+    assert.equal(displayed().damage, 0);
+    assert.equal(defender.system.health.value, 10);
+
+    assert.deepEqual(remoteRequests, []);
+    assert.deepEqual(directUpdates, []);
+  });
+
+  it("exige toujours une cible pour une attaque", async () => {
+    const action = createActionRollContext({
+      resolution: "attack",
+    });
+
+    prepare();
+
+    const result = await roll(
+      createPJ().system,
+      false,
+      "attack",
+      action.rollOptions,
+    );
+
+    assert.equal(result, undefined);
+
+    assert.equal(notifications[0].key, "SEPTARIS.Roll.NoTarget");
+
+    assert.deepEqual(action.calls, []);
+    assert.deepEqual(openedDialogs, []);
+    assert.deepEqual(evaluatedRolls, []);
+    assert.deepEqual(chatMessages, []);
+    assert.deepEqual(remoteRequests, []);
+  });
+});
+
+describe("Résolutions — Revalidation des actions", () => {
+  for (const type of ["default", "attack"]) {
+    it(`ne prépare pas l'action après annulation du dialogue ${type}`, async () => {
+      const defender = createPNJ("Cible", 12);
+
+      const action = createActionRollContext({
+        resolution: type === "attack" ? "attack" : "test",
+      });
+
+      prepare({
+        targets: type === "attack" ? [target(defender.actor)] : [],
+
+        response: null,
+      });
+
+      const result = await roll(
+        createPJ().system,
+        false,
+        type,
+        action.rollOptions,
+      );
+
+      assert.equal(result, undefined);
+
+      assert.equal(openedDialogs.length, 1);
+
+      assert.deepEqual(action.calls, []);
+      assert.deepEqual(evaluatedRolls, []);
+      assert.deepEqual(renderedTemplates, []);
+      assert.deepEqual(chatMessages, []);
+      assert.deepEqual(remoteRequests, []);
+    });
+
+    it(`interrompt ${type} si la revalidation échoue`, async () => {
+      const defender = createPNJ("Cible", 12);
+
+      const action = createActionRollContext({
+        resolution: type === "attack" ? "attack" : "test",
+
+        prepareAction: async () => null,
+      });
+
+      prepare({
+        targets: type === "attack" ? [target(defender.actor)] : [],
+      });
+
+      const result = await roll(
+        createPJ().system,
+        false,
+        type,
+        action.rollOptions,
+      );
+
+      assert.equal(result, undefined);
+      assert.equal(openedDialogs.length, 1);
+      assert.equal(action.calls.length, 1);
+
+      assert.deepEqual(evaluatedRolls, []);
+      assert.deepEqual(renderedTemplates, []);
+      assert.deepEqual(chatMessages, []);
+      assert.deepEqual(remoteRequests, []);
+      assert.deepEqual(directUpdates, []);
+
+      assert.equal(defender.system.health.value, 10);
+    });
+  }
+});
+
+describe("Résolutions — Non-régression du contexte d'action", () => {
+  for (const type of ["default", "attack"]) {
+    it(`ne modifie pas une résolution ordinaire ${type}`, async () => {
+      const defender = createPNJ("Cible", 12);
+
+      prepare({
+        targets: type === "attack" ? [target(defender.actor)] : [],
+
+        totals: [12],
+      });
+
+      await roll(createPJ().system, false, type);
+
+      const card = displayed();
+
+      assert.equal(Object.hasOwn(card, "actionContext"), false);
+
+      assert.equal(openedDialogs[0].title, "SEPTARIS.Interface.RollOptions");
+
+      assert.equal(card.rollType, type);
+      assert.equal(evaluatedRolls.length, 1);
+    });
+  }
+});
