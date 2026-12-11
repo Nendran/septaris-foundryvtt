@@ -5,6 +5,10 @@ import {
   ItemTypes,
   WeaponTypes,
 } from "../../data/item/types.js";
+import {
+  canActivateAbility,
+  isActivatableAbility,
+} from "../../rules/item/ability.js";
 import { canUseConsumable } from "../../rules/item/consumable.js";
 import { getEquipmentState } from "../../rules/item/equipment.js";
 import { isWeaponAvailable } from "../../rules/item/weapon.js";
@@ -48,6 +52,8 @@ export interface InventoryItemRow {
   canAttack: boolean;
   isConsumable: boolean;
   canUseConsumable: boolean;
+  isActivatableAbility: boolean;
+  canActivateAbility: boolean;
 }
 
 export interface ItemGroup extends ItemGroupDefinition {
@@ -304,6 +310,9 @@ function prepareItemRow(
     canUseConsumable: canUseConsumable(item),
 
     details: prepareDetails(item),
+
+    isActivatableAbility: isActivatableAbility(item),
+    canActivateAbility: canActivateAbility(item),
   };
 }
 

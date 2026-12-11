@@ -413,4 +413,10 @@
   font-size: 0.85rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.septaris-actor-items .actor-item-ability-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }

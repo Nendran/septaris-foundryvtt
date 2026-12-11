@@ -4,6 +4,7 @@ import type { CharacterData } from "../data/actor/character.js";
 import type { NPCData } from "../data/actor/npc.js";
 import type { SkillKey } from "../data/actor/shared-fields.js";
 import { SYSTEM_PATH } from "../foundry/constants.js";
+import { prepareAbilityDetails } from "../foundry/items/abilities.js";
 import {
   notifyEquipmentFailure,
   toggleItemEquipment,
@@ -14,12 +15,16 @@ import {
   isSupportedItemType,
   prepareInventory,
 } from "../foundry/items/inventory.js";
+import { publishItemUsage } from "../foundry/items/usage-chat.js";
 import {
   getAvailableWeapons,
   weaponSelectionToUuid,
 } from "../foundry/items/weapons.js";
-import { getDefaultRollMessageMode } from "../foundry/rolls/chat-message-modes.js";
 import { roll } from "../foundry/rolls/rolls.js";
+import {
+  canActivateAbility,
+  getAbilityUsageAction,
+} from "../rules/item/ability.js";
 import { getConsumableQuantity } from "../rules/item/consumable.js";
 
 import { readItemSystem } from "../rules/item/equipment.js";
@@ -94,6 +99,8 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
 
   private consumingItems = new Set<string>();
 
+  private activatingAbilities = new Set<string>();
+
   // ------------------------------------------------
   // Permissions et type d'acteur
   // ------------------------------------------------
@@ -135,9 +142,7 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
     const inventory = prepareInventory(items);
 
     const abilityGroups = await Promise.all(
-      inventory.abilityGroups.map((group) =>
-        this.preparePassiveAbilityGroup(group),
-      ),
+      inventory.abilityGroups.map((group) => this.prepareAbilityGroup(group)),
     );
 
     const prepareGroupState = (groups: ItemGroup[]) =>
@@ -314,6 +319,7 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
           case "delete":
           case "toggle-equipment":
           case "consume":
+          case "activate-ability":
           case "attack-item": {
             const row = control.closest<HTMLElement>("[data-item-id]");
 
@@ -336,6 +342,10 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
 
               case "consume":
                 await this.consumeActorItem(itemId);
+                break;
+
+              case "activate-ability":
+                await this.activateActorAbility(itemId);
                 break;
 
               case "attack-item":
@@ -686,76 +696,40 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
     system: Record<string, unknown>,
     remainingQuantity: number,
   ): Promise<void> {
-    const content = await foundry.applications.handlebars.renderTemplate(
-      `${SYSTEM_PATH}/templates/chat/consumable.hbs`,
+    const effect = await foundry.applications.ux.TextEditor.enrichHTML(
+      typeof system.effect === "string" ? system.effect : "",
       {
-        name: item.name,
-        img: item.img ?? "icons/svg/item-bag.svg",
-
-        effect: typeof system.effect === "string" ? system.effect : "",
-
-        actionType:
-          typeof system.actionType === "string"
-            ? `SEPTARIS.Item.ActionType.${system.actionType}`
-            : "SEPTARIS.Item.ActionType.none",
-
-        remainingQuantity,
+        secrets: false,
+        relativeTo: item,
       },
     );
 
-    const chatData = {
-      speaker: ChatMessage.getSpeaker({
-        actor: this.document,
-        token: this.document.token ?? undefined,
-      }),
+    await publishItemUsage(this.document, "consumable", {
+      name: item.name,
+      img: item.img ?? "icons/svg/item-bag.svg",
 
-      content,
+      effect,
 
-      style: CONST.CHAT_MESSAGE_STYLES.OTHER,
-    };
+      actionType:
+        typeof system.actionType === "string"
+          ? `SEPTARIS.Item.ActionType.${system.actionType}`
+          : "SEPTARIS.Item.ActionType.none",
 
-    ChatMessage.applyMode(chatData, getDefaultRollMessageMode());
-
-    const message = await ChatMessage.create(chatData);
-
-    if (!message) {
-      throw new Error("SEPTARIS | Message de consommation non enregistré");
-    }
+      remainingQuantity,
+    });
   }
-  private async preparePassiveAbilityGroup(group: ItemGroup) {
-    if (group.id !== "passiveAbilities") {
-      return group;
-    }
 
+  private async prepareAbilityGroup(group: ItemGroup) {
     const items = await Promise.all(
       group.items.map(async (row) => {
         const item = this.getActorItem(row.id);
 
         if (!item) return row;
 
-        const system = readItemSystem(item.toObject().system);
-
-        const enrich = async (value: unknown) =>
-          foundry.applications.ux.TextEditor.enrichHTML(
-            typeof value === "string" ? value : "",
-            {
-              secrets: item.isOwner,
-              relativeTo: item,
-            },
-          );
-
-        const [condition, effect] = await Promise.all([
-          enrich(system.condition),
-          enrich(system.effect),
-        ]);
-
         return {
           ...row,
 
-          passiveDetails: {
-            condition,
-            effect,
-          },
+          abilityDetails: await prepareAbilityDetails(item, item.isOwner),
         };
       }),
     );
@@ -764,5 +738,83 @@ export abstract class SeptarisActorSheet extends SeptarisActorSheetBase {
       ...group,
       items,
     };
+  }
+
+  // --------------------------------------------------
+  // Activation des aptitudes
+  // --------------------------------------------------
+
+  private async activateActorAbility(itemId: string): Promise<void> {
+    if (!this.canManageItems) return;
+
+    if (this.activatingAbilities.has(itemId)) {
+      return;
+    }
+
+    this.activatingAbilities.add(itemId);
+
+    try {
+      const item = this.getActorItem(itemId);
+
+      if (!item?.isOwner) return;
+
+      if (!canActivateAbility(item)) {
+        ui.notifications.warn("SEPTARIS.Ability.InvalidConfiguration", {
+          localize: true,
+        });
+
+        return;
+      }
+
+      const confirmed = await DialogV2.confirm({
+        window: {
+          title: game.i18n.localize("SEPTARIS.Ability.Activate"),
+        },
+
+        content: game.i18n.localize("SEPTARIS.Ability.Confirm"),
+
+        rejectClose: false,
+        modal: true,
+      });
+
+      if (confirmed !== true) return;
+
+      // Revérification des permissions et de l'Item.
+
+      if (!this.canManageItems) return;
+
+      const currentItem = this.getActorItem(itemId);
+
+      if (!currentItem?.isOwner) return;
+
+      const actionType = getAbilityUsageAction(currentItem);
+
+      if (actionType === null) {
+        ui.notifications.warn("SEPTARIS.Ability.InvalidConfiguration", {
+          localize: true,
+        });
+
+        return;
+      }
+
+      const system = readItemSystem(currentItem.toObject().system);
+
+      const details = await prepareAbilityDetails(currentItem, false);
+
+      // Aucune modification des ressources de l'acteur.
+
+      await publishItemUsage(this.document, "ability", {
+        name: currentItem.name,
+        img: currentItem.img ?? "icons/svg/item-bag.svg",
+
+        activation: `SEPTARIS.Item.Activation.${system.activation}`,
+
+        actionType: `SEPTARIS.Item.ActionType.${actionType}`,
+
+        ...details,
+      });
+    } finally {
+      this.activatingAbilities.delete(itemId);
+    }
   }
 }

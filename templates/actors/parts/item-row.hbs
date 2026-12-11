@@ -145,6 +145,36 @@
   {{/if}}
 
   <div class="actor-item-controls">
+
+    {{#if isActivatableAbility}}
+
+      {{#if canManageItems}}
+
+        <button
+          type="button"
+          class="actor-item-ability-button"
+          data-item-command="activate-ability"
+
+          {{#unless canActivateAbility}}
+            disabled
+          {{/unless}}
+
+          title="{{#if canActivateAbility}}{{localize "SEPTARIS.Ability.Activate"}}{{else}}{{localize "SEPTARIS.Ability.InvalidConfiguration"}}{{/if}}"
+
+          aria-label="{{localize "SEPTARIS.Ability.Activate"}}"
+        >
+
+          <i
+            class="fa-solid fa-bolt"
+            aria-hidden="true"
+          ></i>
+
+        </button>
+
+      {{/if}}
+
+    {{/if}}
+
     {{#if isConsumable}}
 
       {{#if canManageItems}}
@@ -219,7 +249,8 @@
 
   </div>
 
-  {{#if passiveDetails}}
+  
+  {{#if abilityDetails}}
 
     <details class="actor-ability-details">
 
@@ -231,7 +262,23 @@
 
       <div class="actor-ability-details-body">
 
-        {{#if passiveDetails.condition}}
+        {{#each abilityDetails.properties}}
+
+          <section class="actor-ability-section">
+
+            <div class="actor-ability-section-label">
+              {{localize label}}
+            </div>
+
+            <div class="actor-ability-section-content">
+              {{value}}
+            </div>
+
+          </section>
+
+        {{/each}}
+
+        {{#if abilityDetails.condition}}
 
           <section class="actor-ability-section">
 
@@ -240,7 +287,7 @@
             </div>
 
             <div class="actor-ability-section-content">
-              {{{passiveDetails.condition}}}
+              {{{abilityDetails.condition}}}
             </div>
 
           </section>
@@ -255,9 +302,9 @@
 
           <div class="actor-ability-section-content">
 
-            {{#if passiveDetails.effect}}
+            {{#if abilityDetails.effect}}
 
-              {{{passiveDetails.effect}}}
+              {{{abilityDetails.effect}}}
 
             {{else}}
 

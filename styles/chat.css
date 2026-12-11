@@ -451,13 +451,13 @@
    Consumable chat card
    ========================================= */
 
-.septaris-consumable-card {
+.septaris-item-use-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.septaris-consumable-header {
+.septaris-item-use-header {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -465,7 +465,7 @@
   border-bottom: 1px solid var(--color-border-light-2);
 }
 
-.septaris-consumable-header img {
+.septaris-item-use-header img {
   flex: 0 0 40px;
   width: 40px;
   height: 40px;
@@ -473,36 +473,41 @@
   border-radius: 4px;
 }
 
-.septaris-consumable-name {
+.septaris-item-use-name {
   font-size: 1.1rem;
 }
 
-.septaris-consumable-subtitle {
+.septaris-item-use-subtitle {
   font-size: 0.8rem;
   opacity: 0.7;
 }
 
-.septaris-consumable-body {
+.septaris-item-use-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.septaris-consumable-body p {
+.septaris-item-use-body p {
   margin: 0;
 }
 
-.septaris-consumable-effect {
+.septaris-item-use-effect {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.septaris-consumable-footer {
+.septaris-item-use-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding-top: 8px;
   border-top: 1px solid var(--color-border-light-2);
   font-size: 0.85rem;
+}
+
+.septaris-item-use-value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

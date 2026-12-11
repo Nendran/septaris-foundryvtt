@@ -252,5 +252,11 @@
   "SEPTARIS.Item.Rarity.epic": "Épique",
   "SEPTARIS.Item.Rarity.unique": "Unique",
 
-  "SEPTARIS.Inventory.ReactionAbilities": "Aptitudes de réaction"
+  "SEPTARIS.Inventory.ReactionAbilities": "Aptitudes de réaction",
+
+  "SEPTARIS.Ability.Activate": "Activer l'aptitude",
+  "SEPTARIS.Ability.Used": "Aptitude utilisée",
+  "SEPTARIS.Ability.Confirm": "Confirmer l'utilisation de cette aptitude ? Les conditions, les coûts et les ressources d'action doivent être vérifiés manuellement.",
+  "SEPTARIS.Ability.InvalidConfiguration": "Cette aptitude ne peut pas être activée. Vérifiez son mode de fonctionnement et sa ressource d'action.",
+  "SEPTARIS.Ability.ManualApplication": "Effets et ressources à gérer manuellement."
 }
