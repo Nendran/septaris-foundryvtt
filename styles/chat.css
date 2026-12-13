@@ -391,7 +391,7 @@
   height: 36px;
 
   object-fit: contain;
-object-position: center;
+  object-position: center;
   border-radius: 4px;
 }
 
