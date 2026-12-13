@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-
+import { SYSTEM_PATH } from "../scripts/foundry/constants.js";
 import {
   createUnarmedOption,
   getAvailableWeapons,
@@ -56,7 +56,7 @@ describe("Armes Foundry — Mains nues", () => {
       weaponType: null,
 
       name: "SEPTARIS.Attack.Unarmed",
-      img: "icons/svg/fist.svg",
+      img: `${SYSTEM_PATH}/assets/icons/unarmed.webp`,
       damage: 0,
 
       attackType: "melee",

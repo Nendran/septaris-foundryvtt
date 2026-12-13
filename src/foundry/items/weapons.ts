@@ -10,6 +10,7 @@ import {
   isWeaponAvailable,
   UNARMED_DAMAGE,
 } from "../../rules/item/weapon.js";
+import { SYSTEM_PATH } from "../constants.js";
 
 export const UNARMED_SELECTION = "unarmed";
 
@@ -35,7 +36,7 @@ export function createUnarmedOption(): WeaponOption {
 
     name: game.i18n.localize("SEPTARIS.Attack.Unarmed"),
 
-    img: "icons/svg/fist.svg",
+    img: `${SYSTEM_PATH}/assets/icons/unarmed.webp`,
     damage: UNARMED_DAMAGE,
 
     attackType: AttackTypes.MELEE,
